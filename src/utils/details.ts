@@ -13,6 +13,26 @@ export function uvCategory(uv: number): string {
   return 'Extreme';
 }
 
+// The Beaufort scale: wind speed (km/h) in words, the way sailors have described it since 1805.
+export function beaufortDescription(kmh: number): string {
+  const scale: [number, string][] = [
+    [1, 'Calm'],
+    [6, 'Light air'],
+    [12, 'Light breeze'],
+    [20, 'Gentle breeze'],
+    [29, 'Moderate breeze'],
+    [39, 'Fresh breeze'],
+    [50, 'Strong breeze'],
+    [62, 'Near gale'],
+    [75, 'Gale'],
+    [89, 'Strong gale'],
+    [103, 'Storm'],
+    [118, 'Violent storm'],
+  ];
+  for (const [below, words] of scale) if (kmh < below) return words;
+  return 'Hurricane-force wind';
+}
+
 // 0° → "N", 90° → "E", 225° → "SW"…
 export function compassPoint(degrees: number): string {
   const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

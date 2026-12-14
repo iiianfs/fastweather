@@ -7,14 +7,27 @@ type Props = {
   speed: number; // km/h, shown in the middle
 };
 
-const LINE = 'rgba(255, 255, 255, 0.28)'; // same soft white as the cards' borders and tracks
+const RING = 'rgba(255, 255, 255, 0.55)'; // a light band, like frosted glass
+const LABEL_DARK = '#14213D'; // letters printed on the band
+const NORTH = '#E5484D';
 
-// A minimal compass in the app's style: a thin ring, a small N, the speed in the middle,
-// and just the tip of an arrow sitting on the ring, pointing where the wind blows TO.
+const DIRECTIONS = [
+  { label: 'N', deg: 0, main: true },
+  { label: 'NE', deg: 45, main: false },
+  { label: 'E', deg: 90, main: true },
+  { label: 'SE', deg: 135, main: false },
+  { label: 'S', deg: 180, main: true },
+  { label: 'SW', deg: 225, main: false },
+  { label: 'W', deg: 270, main: true },
+  { label: 'NW', deg: 315, main: false },
+];
+
+// A compass dial: a thick light ring with the 8 directions written along it (N in red),
+// a white arrowhead just inside the ring pointing where the wind blows TO, and the speed in the middle.
 export function WindCompass({ size, fromDegrees, speed }: Props) {
   const c = size / 2;
-  const tipSize = Math.max(7, size * 0.09); // how long the tip is
-  const r = size / 2 - tipSize - 1; // leave room outside the ring for the tip
+  const band = size * 0.11; // thickness of the ring
+  const r = size / 2 - band / 2 - 1; // middle of the band
   const toDegrees = fromDegrees + 180;
 
   // Point at a given angle (0 = up, clockwise) and distance from the center.
@@ -23,11 +36,13 @@ export function WindCompass({ size, fromDegrees, speed }: Props) {
     return { x: c + distance * Math.sin(rad), y: c - distance * Math.cos(rad) };
   };
 
-  // A small solid triangle straddling the ring, pointing outward.
-  const tip = point(toDegrees, r + tipSize);
-  const baseLeft = point(toDegrees - 9, r - tipSize * 0.35);
-  const baseRight = point(toDegrees + 9, r - tipSize * 0.35);
-  const north = point(0, r - 9);
+  // Arrowhead just inside the band, its tip touching the band's inner edge.
+  const inner = r - band / 2;
+  const tip = point(toDegrees, inner - 1);
+  const back = inner - size * 0.13;
+  const left = point(toDegrees - 9, back);
+  const right = point(toDegrees + 9, back);
+  const notch = point(toDegrees, back + size * 0.035); // a small notch makes it read as an arrow
 
   return (
     <View
@@ -35,24 +50,38 @@ export function WindCompass({ size, fromDegrees, speed }: Props) {
       accessible
       accessibilityLabel={`Wind ${Math.round(speed)} kilometres per hour, from ${Math.round(fromDegrees)} degrees`}>
       <Svg width={size} height={size}>
-        <Circle cx={c} cy={c} r={r} stroke={LINE} strokeWidth={1} fill="none" />
-        <SvgText x={north.x} y={north.y + 3.5} fill="rgba(255, 255, 255, 0.6)" fontSize={10} fontWeight="600" textAnchor="middle">
-          N
-        </SvgText>
+        <Circle cx={c} cy={c} r={r} stroke={RING} strokeWidth={band} fill="none" />
+
+        {/* Each label sits on the band, turned to follow the circle (like letters on a dial). */}
+        {DIRECTIONS.map(({ label, deg, main }) => {
+          const p = point(deg, r);
+          const fontSize = band * (main ? 0.78 : 0.6);
+          return (
+            <SvgText
+              key={label}
+              x={p.x}
+              y={p.y + fontSize * 0.36}
+              fill={label === 'N' ? NORTH : LABEL_DARK}
+              fontSize={fontSize}
+              fontWeight={main ? '800' : '600'}
+              textAnchor="middle"
+              transform={`rotate(${deg} ${p.x} ${p.y})`}>
+              {label}
+            </SvgText>
+          );
+        })}
+
         <Path
-          d={`M ${tip.x} ${tip.y} L ${baseLeft.x} ${baseLeft.y} L ${baseRight.x} ${baseRight.y} Z`}
+          d={`M ${tip.x} ${tip.y} L ${left.x} ${left.y} L ${notch.x} ${notch.y} L ${right.x} ${right.y} Z`}
           fill="#FFFFFF"
-          stroke="#FFFFFF"
-          strokeWidth={1}
-          strokeLinejoin="round"
         />
       </Svg>
 
       {/* Speed in the middle, as regular text so it uses the app's font. */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <View style={styles.center}>
-          <Text style={styles.speed}>{Math.round(speed)}</Text>
-          <Text style={styles.unit}>km/h</Text>
+          <Text style={[styles.speed, { fontSize: size * 0.17, lineHeight: size * 0.2 }]}>{Math.round(speed)}</Text>
+          <Text style={[styles.unit, { fontSize: size * 0.14, lineHeight: size * 0.17 }]}>km/h</Text>
         </View>
       </View>
     </View>
@@ -67,14 +96,10 @@ const styles = StyleSheet.create({
   },
   speed: {
     color: '#FFFFFF',
-    fontSize: 20,
-    lineHeight: 22,
-    fontWeight: 500,
+    fontWeight: 600,
   },
   unit: {
-    color: 'rgba(255, 255, 255, 0.72)',
-    fontSize: 10,
-    lineHeight: 12,
+    color: '#FFFFFF',
     fontWeight: 500,
   },
 });

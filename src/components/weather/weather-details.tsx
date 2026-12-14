@@ -8,6 +8,7 @@ import { WindCompass } from '@/components/weather/wind-compass';
 import { useAirQuality } from '@/hooks/use-air-quality';
 import { formatTemp } from '@/utils/format';
 import {
+  beaufortDescription,
   compassPoint,
   feelsLikeNote,
   formatDistance,
@@ -54,8 +55,9 @@ export function WeatherDetails({ forecast }: { forecast: ForecastResponse }) {
           key="wind"
           icon={{ ios: 'wind', android: 'air', web: 'air' }}
           title="WIND"
-          label={`From the ${compassPoint(current.wind_direction_10m)}`}
-          footer={`Gusts ${Math.round(current.wind_gusts_10m)} km/h`}>
+          // The direction is on the dial itself; the words say how strong the wind feels.
+          label={beaufortDescription(current.wind_speed_10m)}
+          footer={`From ${compassPoint(current.wind_direction_10m)} · Gusts ${Math.round(current.wind_gusts_10m)} km/h`}>
           {/* The compass shows the speed in its center, so the tile has no separate value. */}
           <FittedCompass fromDegrees={current.wind_direction_10m} speed={current.wind_speed_10m} />
         </DetailCard>,
