@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchForecast, type ForecastResponse } from '@/api/weather';
+import { getForecast, type ForecastResponse } from '@/api/weather';
 
 export type ForecastState =
   | { status: 'loading' }
@@ -32,14 +32,18 @@ export function useForecast(latitude: number | null, longitude: number | null): 
 
   // When the last successful fetch happened. A ref, not state: changing it shouldn't re-render.
   const fetchedAtRef = useRef(0);
+  // Set by refresh(): the next fetch must skip the shared cache and download fresh data.
+  const forceNextRef = useRef(false);
 
   useEffect(() => {
     if (latitude === null || longitude === null) return;
 
     let cancelled = false;
     const requestKey = `${latitude},${longitude}`;
+    const force = forceNextRef.current;
+    forceNextRef.current = false;
 
-    fetchForecast(latitude, longitude)
+    getForecast(latitude, longitude, force)
       .then((forecast) => {
         if (cancelled) return;
         const fetchedAt = Date.now();
@@ -67,6 +71,7 @@ export function useForecast(latitude: number | null, longitude: number | null): 
   }, [latitude, longitude, reloadCount]);
 
   function refresh() {
+    forceNextRef.current = true;
     setRefreshing(true);
     setReloadCount((n) => n + 1);
   }

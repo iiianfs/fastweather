@@ -1,181 +1,181 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SkyBackground, SkyCard, SkyText, useSky } from '@/components/sky/sky';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { CurrentConditions, todayRange } from '@/components/weather/current-conditions';
-import { DailyForecast } from '@/components/weather/daily-forecast';
-import { HourlyForecast } from '@/components/weather/hourly-forecast';
-import { RadarPreview } from '@/components/weather/radar-preview';
-import { WeatherDetails } from '@/components/weather/weather-details';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useSelectedPlace } from '@/context/place-context';
-import { useWeather } from '@/context/weather-context';
-import { formatClock } from '@/utils/format';
+import { CityPage } from '@/components/weather/city-page';
+import { Spacing } from '@/constants/theme';
+import { useCities } from '@/context/cities-context';
+import { useWeather, type CityPage as CityPageData } from '@/context/weather-context';
 
+const BAR_HEIGHT = 52;
+
+// Home: one page per city, side by side. Swipe left/right to change city (like iOS).
+// Page 0 is always My Location; then the saved cities in the order of the Cities list.
 export default function HomeScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
-  const { selectedPlace, setSelectedPlace } = useSelectedPlace();
-  // Place, GPS and forecast come from WeatherProvider, shared with the other screens.
-  const { place, location, state: weather, refresh, refreshing } = useWeather();
-
-  // Keep content clear of the notch/status bar and the system navigation bar.
+  const { width } = useWindowDimensions();
   const safeArea = useSafeAreaInsets();
-  const insets = { ...safeArea, bottom: safeArea.bottom + Spacing.three };
-  const platformPadding = Platform.select({
-    android: { paddingTop: insets.top, paddingBottom: insets.bottom },
-    web: { paddingTop: Spacing.six, paddingBottom: Spacing.four },
-  });
+  const { activePage, setActivePage, hydrated } = useCities();
+  const { pages, location } = useWeather();
 
-  if (weather.status === 'error') {
-    return (
-      <ThemedView style={styles.centered}>
-        <ThemedText>Could not load the weather</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {weather.message}
-        </ThemedText>
-      </ThemedView>
-    );
+  const listRef = useRef<FlatList<CityPageData>>(null);
+  // The page the list is showing right now, to tell our own swipes apart from changes
+  // made elsewhere (tapping a city in the Cities list).
+  const shownPageRef = useRef(activePage);
+
+  // When the active page changes from outside (Cities list, new city from Search), jump there.
+  useEffect(() => {
+    if (!hydrated || activePage === shownPageRef.current) return;
+    shownPageRef.current = activePage;
+    listRef.current?.scrollToIndex({ index: activePage, animated: false });
+  }, [activePage, hydrated]);
+
+  // After a swipe settles, the page under the screen becomes the active one.
+  function onSwipeEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const page = Math.round(event.nativeEvent.contentOffset.x / width);
+    if (page !== shownPageRef.current) {
+      shownPageRef.current = page;
+      setActivePage(page);
+    }
   }
 
-  // Still waiting for a place or for the forecast.
-  if (!place || weather.status === 'loading') {
+  if (!hydrated) {
     return (
-      <ThemedView style={styles.centered}>
-        <ActivityIndicator size="large" />
-      </ThemedView>
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color="#FFFFFF" />
+      </View>
     );
   }
-
-  const { current, hourly, daily } = weather.forecast;
 
   return (
-    // The whole screen is a sky that matches the current weather and time of day.
-    <SkyBackground code={current.weather_code} isDay={current.is_day === 1}>
+    <View style={styles.container}>
       {/* White status bar icons over the sky, only while Home is on top. */}
       {isFocused && <StatusBar style="light" />}
-      <ScrollView
-        contentInset={insets} // iOS
-        contentContainerStyle={[styles.content, platformPadding]}
-        // Pull down from the top to fetch the forecast again.
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={refresh}
-            progressViewOffset={insets.top} // Android: show the spinner below the status bar
-            tintColor="#FFFFFF"
-          />
-        }>
-        <View style={styles.toolbar}>
-          {/* Only offered when a searched city is showing: tapping it goes back to GPS. */}
-          {selectedPlace && (
-            <ToolbarButton
-              label="Use my location"
-              icon={{ ios: 'location.fill', android: 'my_location', web: 'my_location' }}
-              onPress={() => setSelectedPlace(null)}
-            />
-          )}
-          <ToolbarButton
-            label="Search city"
-            icon={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
-            onPress={() => router.push('/search')}
-          />
-          <ToolbarButton
-            label="Settings"
-            icon={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
-            onPress={() => router.push('/settings')}
-          />
-        </View>
 
-        <CurrentConditions placeName={place.name ?? 'Your location'} current={current} today={todayRange(daily)} />
-
-        {/* The "location is off" notice only makes sense while we're showing the GPS place. */}
-        {!selectedPlace && location.status === 'ready' && location.source === 'fallback' && (
-          <SkyCard style={styles.notice}>
-            <SkyText type="small">Location is off, so this is a default city.</SkyText>
-            {/* Once the user picks "Don't allow", apps can't show the dialog again: only Settings can change it. */}
-            {!location.canAskAgain && (
-              <Pressable onPress={() => Linking.openSettings()}>
-                <SkyText type="smallBold" style={styles.link}>
-                  Enable location in Settings
-                </SkyText>
-              </Pressable>
-            )}
-          </SkyCard>
+      <FlatList
+        ref={listRef}
+        data={pages}
+        keyExtractor={(page) => page.key}
+        horizontal
+        pagingEnabled // stops exactly on a page after each swipe
+        showsHorizontalScrollIndicator={false}
+        initialScrollIndex={Math.min(activePage, pages.length - 1)}
+        // Every page is one screen wide, so the list can jump to any page without measuring.
+        getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+        // Keep only the page on screen and its neighbours alive: each page loads its own forecast.
+        windowSize={3}
+        initialNumToRender={1}
+        maxToRenderPerBatch={1}
+        onMomentumScrollEnd={onSwipeEnd}
+        renderItem={({ item }) => (
+          <CityPage page={item} location={location} width={width} bottomBarHeight={BAR_HEIGHT} />
         )}
+      />
 
-        <HourlyForecast hourly={hourly} currentTime={current.time} />
-        <DailyForecast daily={daily} />
-        <RadarPreview place={place} />
-        <WeatherDetails forecast={weather.forecast} />
-
-        <SkyText type="small" secondary style={styles.attribution}>
-          Updated {formatClock(weather.fetchedAt)} · Weather data by Open-Meteo.com
-        </SkyText>
-      </ScrollView>
-    </SkyBackground>
+      {/* Bottom bar: radar on the left, one dot per page in the middle, the Cities list on the right. */}
+      <View style={[styles.bar, { height: BAR_HEIGHT + safeArea.bottom, paddingBottom: safeArea.bottom }]}>
+        <BarButton
+          label="Open precipitation map"
+          icon={{ ios: 'map', android: 'map', web: 'map' }}
+          onPress={() => router.push('/radar')}
+        />
+        <View style={styles.dots} accessibilityLabel={`Page ${activePage + 1} of ${pages.length}`}>
+          {pages.map((page, i) =>
+            page.isMyLocation ? (
+              // My Location gets a small arrow instead of a dot, like iOS.
+              <SymbolView
+                key={page.key}
+                name={{ ios: 'location.fill', android: 'near_me', web: 'near_me' }}
+                tintColor={i === activePage ? '#FFFFFF' : 'rgba(255, 255, 255, 0.45)'}
+                size={11}
+              />
+            ) : (
+              <View
+                key={page.key}
+                style={[styles.dot, { backgroundColor: i === activePage ? '#FFFFFF' : 'rgba(255, 255, 255, 0.45)' }]}
+              />
+            ),
+          )}
+        </View>
+        <BarButton
+          label="Cities"
+          icon={{ ios: 'list.bullet', android: 'format_list_bulleted', web: 'format_list_bulleted' }}
+          onPress={() => router.push('/cities')}
+        />
+      </View>
+    </View>
   );
 }
 
 type SymbolName = React.ComponentProps<typeof SymbolView>['name'];
 
-// Round frosted button in the top bar.
-function ToolbarButton({ label, icon, onPress }: { label: string; icon: SymbolName; onPress: () => void }) {
-  const sky = useSky();
+function BarButton({ label, icon, onPress }: { label: string; icon: SymbolName; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityLabel={label} style={({ pressed }) => pressed && styles.pressed}>
-      <SkyCard style={styles.toolbarButton}>
-        <SymbolView name={icon} tintColor={sky.text} size={18} />
-      </SkyCard>
+    <Pressable
+      onPress={onPress}
+      accessibilityLabel={label}
+      hitSlop={8}
+      style={({ pressed }) => [styles.barButton, pressed && styles.pressed]}>
+      <SymbolView name={icon} tintColor="#FFFFFF" size={22} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  centered: {
+  container: {
+    flex: 1,
+    backgroundColor: '#1E2E58', // shows for an instant before the first page paints
+  },
+  loading: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: Spacing.two,
-    padding: Spacing.four,
+    backgroundColor: '#1E2E58',
   },
-  content: {
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-  },
-  toolbar: {
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: Spacing.two,
+    alignItems: 'center',
+    paddingHorizontal: Spacing.three,
+    backgroundColor: 'rgba(0, 0, 0, 0.22)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255, 255, 255, 0.18)',
   },
-  toolbarButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  barButton: {
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: {
     opacity: 0.6,
   },
-  notice: {
-    padding: Spacing.three,
+  dots: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: Spacing.one,
+    gap: 7,
   },
-  link: {
-    textDecorationLine: 'underline',
-  },
-  attribution: {
-    textAlign: 'center',
-    marginTop: Spacing.two,
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
 });

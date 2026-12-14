@@ -54,6 +54,27 @@ export type ForecastResponse = {
   daily: DailyWeather;
 };
 
+// Several screens can ask for the same city at once (its page on Home, its card in the
+// Cities list, the sky behind Search…). This short in-memory cache makes them share one
+// request instead of each downloading the same forecast.
+const CACHE_MS = 5 * 60 * 1000;
+const cache = new Map<string, { at: number; promise: Promise<ForecastResponse> }>();
+
+// force = true skips the cache (pull to refresh).
+export function getForecast(latitude: number, longitude: number, force = false): Promise<ForecastResponse> {
+  const key = `${latitude.toFixed(3)},${longitude.toFixed(3)}`;
+  const hit = cache.get(key);
+  if (!force && hit && Date.now() - hit.at < CACHE_MS) return hit.promise;
+
+  const promise = fetchForecast(latitude, longitude);
+  cache.set(key, { at: Date.now(), promise });
+  // A failed request must not stay cached, or every screen would keep getting the error.
+  promise.catch(() => {
+    if (cache.get(key)?.promise === promise) cache.delete(key);
+  });
+  return promise;
+}
+
 export async function fetchForecast(latitude: number, longitude: number): Promise<ForecastResponse> {
   const params = new URLSearchParams({
     latitude: String(latitude),

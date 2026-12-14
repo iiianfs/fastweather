@@ -8,7 +8,7 @@ import { describeCity, type City } from '@/api/geocoding';
 import { SkyCard, SkyText, useSky } from '@/components/sky/sky';
 import { SkyScreen } from '@/components/sky/sky-screen';
 import { Spacing } from '@/constants/theme';
-import { useSelectedPlace } from '@/context/place-context';
+import { cityId, useCities } from '@/context/cities-context';
 import { useCitySearch } from '@/hooks/use-city-search';
 
 export default function SearchScreen() {
@@ -25,24 +25,27 @@ function SearchContent() {
   const router = useRouter();
   const sky = useSky();
   const insets = useSafeAreaInsets();
-  const { setSelectedPlace } = useSelectedPlace();
+  const { addCity, setActivePage } = useCities();
 
   const [text, setText] = useState('');
   const search = useCitySearch(text);
 
+  // Adds the city to the saved list (or finds it if it's already there) and shows its page.
   function pick(city: City) {
-    setSelectedPlace({
+    addCity({
+      id: cityId(city.latitude, city.longitude),
       latitude: city.latitude,
       longitude: city.longitude,
       name: [city.name, city.admin1 ?? city.country].filter(Boolean).join(', '),
     });
-    router.back(); // close the modal; Home re-renders with the new place
+    // Close Search *and* the Cities list under it, straight back to Home.
+    router.dismissTo('/');
   }
 
   // Not called "useMyLocation": names starting with "use" are reserved for hooks.
   function chooseMyLocation() {
-    setSelectedPlace(null);
-    router.back();
+    setActivePage(0);
+    router.dismissTo('/');
   }
 
   return (

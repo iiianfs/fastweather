@@ -11,24 +11,45 @@ import { useCurrentSky } from '@/context/weather-context';
 
 type Props = {
   title: string;
+  headerAction?: ReactNode; // an extra round button left of the close button
   children: ReactNode;
 };
 
-// A modal screen (Search, Settings) painted with the same sky as Home,
+// A modal screen (Cities, Search, Settings) painted with the same sky as Home,
 // so opening it feels like a continuation instead of a jump to plain white/black.
-export function SkyScreen({ title, children }: Props) {
+export function SkyScreen({ title, headerAction, children }: Props) {
   const { code, isDay } = useCurrentSky();
   return (
     <SkyBackground code={code} isDay={isDay}>
       <StatusBar style="light" />
-      <SkyHeader title={title} />
+      <SkyHeader title={title} action={headerAction} />
       <View style={styles.body}>{children}</View>
     </SkyBackground>
   );
 }
 
+// A round frosted icon button, for headerAction.
+export function SkyHeaderButton({
+  label,
+  icon,
+  onPress,
+}: {
+  label: string;
+  icon: React.ComponentProps<typeof SymbolView>['name'];
+  onPress: () => void;
+}) {
+  const sky = useSky();
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={label} hitSlop={8} style={({ pressed }) => pressed && styles.pressed}>
+      <SkyCard style={styles.closeButton}>
+        <SymbolView name={icon} tintColor={sky.text} size={18} />
+      </SkyCard>
+    </Pressable>
+  );
+}
+
 // Title plus a round close button, drawn on the sky instead of the system header bar.
-function SkyHeader({ title }: { title: string }) {
+function SkyHeader({ title, action }: { title: string; action?: ReactNode }) {
   const router = useRouter();
   const sky = useSky();
   const insets = useSafeAreaInsets();
@@ -37,6 +58,7 @@ function SkyHeader({ title }: { title: string }) {
       <SkyText type="subtitle" style={styles.title} accessibilityRole="header">
         {title}
       </SkyText>
+      {action}
       <Pressable
         onPress={() => router.back()}
         accessibilityLabel="Close"
@@ -54,6 +76,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.two,
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.three,
   },

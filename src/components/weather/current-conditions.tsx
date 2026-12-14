@@ -9,14 +9,20 @@ import { describeWeatherCode } from '@/utils/weather-codes';
 
 type Props = {
   placeName: string;
+  caption?: string; // small line above the name, e.g. "MY LOCATION"
   current: CurrentWeather;
   today: { max: number; min: number };
 };
 
 // The headline: place, big temperature, conditions, today's high/low.
-export function CurrentConditions({ placeName, current, today }: Props) {
+export function CurrentConditions({ placeName, caption, current, today }: Props) {
   return (
     <View style={styles.container}>
+      {caption && (
+        <SkyText type="caption" secondary>
+          {caption}
+        </SkyText>
+      )}
       <SkyText type="subtitle" style={styles.center} numberOfLines={1}>
         {placeName}
       </SkyText>
