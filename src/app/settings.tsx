@@ -1,29 +1,37 @@
 import { SymbolView } from 'expo-symbols';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { SkyCard, SkyText, useSky } from '@/components/sky/sky';
+import { SkyScreen } from '@/components/sky/sky-screen';
 import { Spacing } from '@/constants/theme';
 import { useThemePreference, type ThemePreference } from '@/context/theme-preference';
-import { useTheme } from '@/hooks/use-theme';
 
 const OPTIONS: { value: ThemePreference; label: string; hint: string }[] = [
   { value: 'system', label: 'System', hint: 'Follow the phone setting' },
-  { value: 'light', label: 'Light', hint: 'Always light' },
-  { value: 'dark', label: 'Dark', hint: 'Always dark' },
+  { value: 'light', label: 'Light', hint: 'Brighter skies' },
+  { value: 'dark', label: 'Dark', hint: 'Deeper skies, easier on the eyes at night' },
 ];
 
 export default function SettingsScreen() {
-  const theme = useTheme();
+  return (
+    <SkyScreen title="Settings">
+      <SettingsContent />
+    </SkyScreen>
+  );
+}
+
+// Separate component: useSky() needs to run inside SkyScreen.
+function SettingsContent() {
+  const sky = useSky();
   const { preference, setPreference } = useThemePreference();
 
   return (
-    <ThemedView style={styles.container}>
-      <ThemedText type="smallBold" themeColor="textSecondary">
+    <View style={styles.container}>
+      <SkyText type="caption" secondary style={styles.sectionTitle}>
         APPEARANCE
-      </ThemedText>
+      </SkyText>
 
-      <ThemedView type="backgroundElement" style={styles.card}>
+      <SkyCard>
         {OPTIONS.map((option, i) => {
           const selected = option.value === preference;
           return (
@@ -34,35 +42,30 @@ export default function SettingsScreen() {
               accessibilityState={{ selected }}
               style={({ pressed }) => [
                 styles.row,
-                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.backgroundSelected },
+                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sky.cardBorder },
                 pressed && styles.pressed,
               ]}>
-              <ThemedView type="backgroundElement" style={styles.rowText}>
-                <ThemedText>{option.label}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
+              <View style={styles.rowText}>
+                <SkyText>{option.label}</SkyText>
+                <SkyText type="small" secondary>
                   {option.hint}
-                </ThemedText>
-              </ThemedView>
-              {selected && (
-                <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor="#3c87f7" size={20} />
-              )}
+                </SkyText>
+              </View>
+              {selected && <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={sky.text} size={20} />}
             </Pressable>
           );
         })}
-      </ThemedView>
-    </ThemedView>
+      </SkyCard>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    padding: Spacing.three,
     gap: Spacing.two,
   },
-  card: {
-    borderRadius: Spacing.three,
-    overflow: 'hidden',
+  sectionTitle: {
+    marginLeft: Spacing.one,
   },
   row: {
     flexDirection: 'row',

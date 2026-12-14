@@ -8,10 +8,9 @@ import { RADAR_MAX_ZOOM, RADAR_TILE_SIZE, radarTileUrl } from '@/api/radar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Spacing } from '@/constants/theme';
-import { useSelectedPlace } from '@/context/place-context';
+import { useWeather } from '@/context/weather-context';
 import { useBasemap } from '@/hooks/use-basemap';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useLocation } from '@/hooks/use-location';
 import { useRadarFrames } from '@/hooks/use-radar-frames';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -32,10 +31,7 @@ export default function RadarScreen() {
   const safeArea = useSafeAreaInsets();
 
   // Same place as Home: the searched city, or the GPS/fallback location.
-  const { selectedPlace, hydrated } = useSelectedPlace();
-  const location = useLocation();
-  const gpsPlace = location.status === 'ready' ? location.place : null;
-  const place = hydrated ? (selectedPlace ?? gpsPlace) : null;
+  const { place } = useWeather();
 
   const basemap = useBasemap(scheme);
   const radar = useRadarFrames();

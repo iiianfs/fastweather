@@ -1,20 +1,29 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeCity, type City } from '@/api/geocoding';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { SkyCard, SkyText, useSky } from '@/components/sky/sky';
+import { SkyScreen } from '@/components/sky/sky-screen';
 import { Spacing } from '@/constants/theme';
 import { useSelectedPlace } from '@/context/place-context';
 import { useCitySearch } from '@/hooks/use-city-search';
-import { useTheme } from '@/hooks/use-theme';
 
 export default function SearchScreen() {
+  return (
+    <SkyScreen title="Search city">
+      <SearchContent />
+    </SkyScreen>
+  );
+}
+
+// A separate component because useSky() only works *inside* the SkyScreen,
+// where the sky colors are provided.
+function SearchContent() {
   const router = useRouter();
-  const theme = useTheme();
+  const sky = useSky();
   const insets = useSafeAreaInsets();
   const { setSelectedPlace } = useSelectedPlace();
 
@@ -37,83 +46,105 @@ export default function SearchScreen() {
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        placeholder="City name, e.g. Guadalajara"
-        placeholderTextColor={theme.textSecondary}
-        autoFocus
-        autoCorrect={false}
-        returnKeyType="search"
-        style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-      />
+    <View style={styles.container}>
+      <SkyCard style={styles.inputCard}>
+        <SymbolView
+          name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+          tintColor={sky.textSecondary}
+          size={18}
+        />
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder="City name, e.g. Guadalajara"
+          placeholderTextColor={sky.textSecondary}
+          selectionColor={sky.text}
+          autoFocus
+          autoCorrect={false}
+          returnKeyType="search"
+          style={[styles.input, { color: sky.text }]}
+        />
+      </SkyCard>
 
       <Pressable
         onPress={chooseMyLocation}
-        style={({ pressed }) => [styles.row, styles.locationRow, pressed && styles.pressed]}>
-        <SymbolView
-          name={{ ios: 'location.fill', android: 'my_location', web: 'my_location' }}
-          tintColor="#3c87f7"
-          size={18}
-        />
-        <ThemedText type="linkPrimary">Use my current location</ThemedText>
+        style={({ pressed }) => [styles.locationRow, pressed && styles.pressed]}>
+        <SymbolView name={{ ios: 'location.fill', android: 'my_location', web: 'my_location' }} tintColor={sky.text} size={18} />
+        <SkyText type="smallBold">Use my current location</SkyText>
       </Pressable>
 
-      {search.status === 'loading' && <ActivityIndicator style={styles.message} />}
+      {search.status === 'loading' && <ActivityIndicator color={sky.text} style={styles.message} />}
 
       {search.status === 'error' && (
-        <ThemedText themeColor="textSecondary" style={styles.message}>
+        <SkyText secondary style={styles.message}>
           Search failed: {search.message}
-        </ThemedText>
+        </SkyText>
       )}
 
-      {search.status === 'ready' && (
-        <FlatList
-          data={search.cities}
-          keyExtractor={(city) => String(city.id)}
-          // Without this, the first tap only closes the keyboard instead of picking the city.
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.four }}
-          ListEmptyComponent={
-            <ThemedText themeColor="textSecondary" style={styles.message}>
-              No cities found for “{text.trim()}”
-            </ThemedText>
-          }
-          renderItem={({ item }) => (
-            <Pressable onPress={() => pick(item)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-              <ThemedText>{item.name}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {describeCity(item)}
-              </ThemedText>
-            </Pressable>
-          )}
-        />
-      )}
-    </ThemedView>
+      {search.status === 'ready' &&
+        (search.cities.length === 0 ? (
+          <SkyText secondary style={styles.message}>
+            No cities found for “{text.trim()}”
+          </SkyText>
+        ) : (
+          <SkyCard style={styles.resultsCard}>
+            <FlatList
+              data={search.cities}
+              keyExtractor={(city) => String(city.id)}
+              // Without this, the first tap only closes the keyboard instead of picking the city.
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: insets.bottom }}
+              ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: sky.cardBorder }]} />}
+              renderItem={({ item }) => (
+                <Pressable onPress={() => pick(item)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                  <SkyText>{item.name}</SkyText>
+                  <SkyText type="small" secondary>
+                    {describeCity(item)}
+                  </SkyText>
+                </Pressable>
+              )}
+            />
+          </SkyCard>
+        ))}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: Spacing.three,
     gap: Spacing.two,
   },
-  input: {
-    fontSize: 17,
+  inputCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
     borderRadius: Spacing.three,
   },
-  row: {
+  input: {
+    flex: 1,
+    fontSize: 17,
     paddingVertical: Spacing.three,
-    paddingHorizontal: Spacing.one,
   },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+    paddingVertical: Spacing.three,
+    paddingHorizontal: Spacing.one,
+  },
+  resultsCard: {
+    flexShrink: 1, // grow with the results, but never past the screen
+    marginBottom: Spacing.three,
+  },
+  row: {
+    paddingVertical: Spacing.three,
+    paddingHorizontal: Spacing.three,
+  },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: Spacing.three,
   },
   pressed: {
     opacity: 0.6,

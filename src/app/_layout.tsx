@@ -5,6 +5,7 @@ import { useColorScheme } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { PlaceProvider } from '@/context/place-context';
 import { ThemePreferenceProvider } from '@/context/theme-preference';
+import { WeatherProvider } from '@/context/weather-context';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -25,12 +26,15 @@ function AppShell() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <PlaceProvider>
-        <AnimatedSplashOverlay />
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="search" options={{ presentation: 'modal', title: 'Search city' }} />
-          <Stack.Screen name="settings" options={{ presentation: 'modal', title: 'Settings' }} />
-        </Stack>
+        <WeatherProvider>
+          <AnimatedSplashOverlay />
+          {/* Search and Settings draw their own header on the sky (see SkyHeader). */}
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="search" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+          </Stack>
+        </WeatherProvider>
       </PlaceProvider>
     </ThemeProvider>
   );

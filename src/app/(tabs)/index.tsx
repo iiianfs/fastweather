@@ -12,21 +12,15 @@ import { DailyForecast } from '@/components/weather/daily-forecast';
 import { HourlyForecast } from '@/components/weather/hourly-forecast';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useSelectedPlace } from '@/context/place-context';
-import { useForecast } from '@/hooks/use-forecast';
-import { useLocation } from '@/hooks/use-location';
+import { useWeather } from '@/context/weather-context';
 import { formatClock } from '@/utils/format';
 
 export default function HomeScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
-  const { selectedPlace, setSelectedPlace, hydrated } = useSelectedPlace();
-  const location = useLocation();
-
-  // A city picked in Search wins; otherwise use the GPS (or fallback) place.
-  // Wait for the saved city to be read first, so we don't load the wrong place and then jump.
-  const gpsPlace = location.status === 'ready' ? location.place : null;
-  const place = hydrated ? (selectedPlace ?? gpsPlace) : null;
-  const { state: weather, refresh, refreshing } = useForecast(place?.latitude ?? null, place?.longitude ?? null);
+  const { selectedPlace, setSelectedPlace } = useSelectedPlace();
+  // Place, GPS and forecast come from WeatherProvider, shared with the other screens.
+  const { place, location, state: weather, refresh, refreshing } = useWeather();
 
   // Keep content clear of the notch/status bar and the tab bar.
   const safeArea = useSafeAreaInsets();
