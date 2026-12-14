@@ -16,6 +16,7 @@ type CitiesContextValue = {
   setActivePage: (page: number) => void;
   addCity: (city: SavedCity) => number; // returns the page the city is on
   removeCity: (id: string) => void;
+  moveCity: (from: number, to: number) => void; // indexes in `cities`
   // False until the saved list has been read from storage. Screens wait for it,
   // otherwise they'd show "My Location" first and then jump to the saved page.
   hydrated: boolean;
@@ -121,8 +122,22 @@ export function CitiesProvider({ children }: { children: ReactNode }) {
     save(next, page);
   }
 
+  // Reorder: take the city out of `from` and put it back at `to`.
+  // The page on screen keeps showing the same city, wherever it moved.
+  function moveCity(from: number, to: number) {
+    if (from === to || from < 0 || to < 0 || from >= cities.length || to >= cities.length) return;
+    const activeId = activePage > 0 ? cities[activePage - 1]?.id : null;
+    const next = [...cities];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    const page = activeId ? next.findIndex((c) => c.id === activeId) + 1 : activePage;
+    setCities(next);
+    setActivePageState(page);
+    save(next, page);
+  }
+
   return (
-    <CitiesContext value={{ cities, activePage, setActivePage, addCity, removeCity, hydrated }}>
+    <CitiesContext value={{ cities, activePage, setActivePage, addCity, removeCity, moveCity, hydrated }}>
       {children}
     </CitiesContext>
   );

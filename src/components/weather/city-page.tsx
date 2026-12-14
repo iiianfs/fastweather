@@ -15,6 +15,7 @@ import type { CityPage as CityPageData } from '@/context/weather-context';
 import { useForecast } from '@/hooks/use-forecast';
 import type { LocationState } from '@/hooks/use-location';
 import { formatAge, formatClock } from '@/utils/format';
+import { trimPastDays } from '@/utils/trim-forecast';
 
 type Props = {
   page: CityPageData;
@@ -57,11 +58,13 @@ export function CityPage({ page, location, width, bottomBarHeight }: Props) {
     );
   }
 
-  const { current, hourly, daily } = state.forecast;
-
   // The place's clock right now ("2026-12-14T22:47"). With saved data the forecast's own
   // "current" time can be hours old, so the hourly strip starts from the real hour instead.
   const placeNow = new Date(new Date().getTime() + state.forecast.utc_offset_seconds * 1000).toISOString().slice(0, 16);
+
+  // Saved data from an earlier day: drop the days that have passed, so "Today" is really today.
+  const forecast = trimPastDays(state.forecast, placeNow.slice(0, 10));
+  const { current, hourly, daily } = forecast;
 
   return (
     <View style={{ width }}>
@@ -117,9 +120,9 @@ export function CityPage({ page, location, width, bottomBarHeight }: Props) {
           <HourlyForecast hourly={hourly} currentTime={placeNow} />
           <DailyForecast daily={daily} />
           <RadarPreview place={place} />
-          <WeatherDetails forecast={state.forecast} />
-          <SunCard forecast={state.forecast} />
-          <MoonCard forecast={state.forecast} />
+          <WeatherDetails forecast={forecast} />
+          <SunCard forecast={forecast} />
+          <MoonCard forecast={forecast} />
 
           <SkyText type="small" secondary style={styles.attribution}>
             Updated {formatClock(state.fetchedAt)} · Weather data by Open-Meteo.com

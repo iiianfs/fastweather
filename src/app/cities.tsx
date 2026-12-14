@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SkyCard, SkyText, useSky } from '@/components/sky/sky';
@@ -14,39 +15,86 @@ import { useForecast } from '@/hooks/use-forecast';
 import { formatHour, formatTemp } from '@/utils/format';
 import { describeWeatherCode } from '@/utils/weather-codes';
 
+const CARD_HEIGHT = 112;
+const GAP = Spacing.three;
+const ROW = CARD_HEIGHT + GAP; // every row is the same height, so a drag distance maps to a position
+
 // The saved cities list, like the iOS Weather list: one card per city with its own sky.
+// "Edit" shows a handle to drag cities into a new order, and a button to remove them.
 export default function CitiesScreen() {
   const router = useRouter();
+  const [editing, setEditing] = useState(false);
   return (
     <SkyScreen
       title="Weather"
       headerAction={
-        <SkyHeaderButton
-          label="Settings"
-          icon={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
-          onPress={() => router.push('/settings')}
-        />
+        <>
+          <SkyHeaderButton
+            label={editing ? 'Done' : 'Edit list'}
+            icon={
+              editing
+                ? { ios: 'checkmark', android: 'check', web: 'check' }
+                : { ios: 'pencil', android: 'edit', web: 'edit' }
+            }
+            onPress={() => setEditing((e) => !e)}
+          />
+          <SkyHeaderButton
+            label="Settings"
+            icon={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
+            onPress={() => router.push('/settings')}
+          />
+        </>
       }>
-      <CitiesContent />
+      <CitiesContent editing={editing} />
     </SkyScreen>
   );
 }
 
-function CitiesContent() {
+// While a card is being dragged: which saved city (index in `cities`) and how far the finger moved.
+type Drag = { from: number; dy: number };
+
+function CitiesContent({ editing }: { editing: boolean }) {
   const router = useRouter();
   const sky = useSky();
   const insets = useSafeAreaInsets();
-  const { setActivePage, removeCity } = useCities();
+  const { cities, setActivePage, removeCity, moveCity } = useCities();
   const { pages } = useWeather();
+  const [drag, setDrag] = useState<Drag | null>(null);
+
+  // Where a city dragged by dy pixels lands: one row = ROW pixels.
+  function landing(from: number, dy: number): number {
+    return Math.min(Math.max(from + Math.round(dy / ROW), 0), cities.length - 1);
+  }
+  const target = drag ? landing(drag.from, drag.dy) : null;
+
+  // Finger lifted: move the city and stop dragging.
+  // useCallback keeps it the same function while dragging (it only changes with the list),
+  // so the handle's gesture isn't rebuilt in the middle of a drag.
+  const count = cities.length;
+  const drop = useCallback(
+    (from: number, dy: number) => {
+      moveCity(from, Math.min(Math.max(from + Math.round(dy / ROW), 0), count - 1));
+      setDrag(null);
+    },
+    [moveCity, count],
+  );
+
+  // How far each card moves while dragging: the dragged one follows the finger,
+  // the ones it passes over slide one row the other way to make room.
+  function offsetFor(cityIndex: number): number {
+    if (!drag || target === null) return 0;
+    if (cityIndex === drag.from) return drag.dy;
+    if (drag.from < target && cityIndex > drag.from && cityIndex <= target) return -ROW;
+    if (drag.from > target && cityIndex >= target && cityIndex < drag.from) return ROW;
+    return 0;
+  }
 
   function open(index: number) {
     setActivePage(index);
     router.back(); // Home jumps to that city's page
   }
 
-  // Long-press a saved city to remove it. My Location can't be removed.
   function confirmRemove(page: CityPage) {
-    if (page.isMyLocation) return;
     Alert.alert('Remove city?', page.place?.name ?? undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => removeCity(page.key) },
@@ -67,33 +115,99 @@ function CitiesContent() {
         </SkyCard>
       </Pressable>
 
-      <FlatList
-        data={pages}
-        keyExtractor={(page) => page.key}
-        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + Spacing.four }]}
-        ListFooterComponent={
-          pages.length > 1 ? (
-            <SkyText type="small" secondary style={styles.hint}>
-              Long-press a city to remove it.
-            </SkyText>
-          ) : undefined
-        }
-        renderItem={({ item, index }) => (
-          <CityCard page={item} onPress={() => open(index)} onLongPress={() => confirmRemove(item)} />
+      {/* A plain ScrollView (the list is short): unlike FlatList, it lets the dragged card
+          rise above its siblings with zIndex.
+          It doesn't scroll at all in edit mode: on Android the native scroll view grabs any
+          vertical swipe before JavaScript can stop it, which would steal the drag. */}
+      <ScrollView
+        scrollEnabled={!editing}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + Spacing.four }]}>
+        {pages.map((item, index) => {
+          const cityIndex = index - 1; // page 0 is My Location, which can't move
+          const movable = editing && !item.isMyLocation;
+          const dragged = drag?.from === cityIndex;
+          return (
+            <View
+              key={item.key}
+              style={[
+                styles.row,
+                {
+                  // One transform list: two separate `transform` styles would replace each other.
+                  transform: [
+                    { translateY: item.isMyLocation ? 0 : offsetFor(cityIndex) },
+                    { scale: dragged ? 1.02 : 1 },
+                  ],
+                },
+                dragged && styles.draggedRow,
+              ]}>
+              {movable && (
+                <Pressable onPress={() => confirmRemove(item)} accessibilityLabel={`Remove ${item.place?.name ?? 'city'}`} hitSlop={8}>
+                  <SymbolView
+                    name={{ ios: 'minus.circle.fill', android: 'do_not_disturb_on', web: 'do_not_disturb_on' }}
+                    tintColor="#FF453A"
+                    size={24}
+                  />
+                </Pressable>
+              )}
+              <View style={styles.cardSlot}>
+                <CityCard page={item} onPress={editing ? undefined : () => open(index)} />
+              </View>
+              {movable && (
+                <DragHandle cityIndex={cityIndex} setDrag={setDrag} onDrop={drop} />
+              )}
+            </View>
+          );
+        })}
+        {pages.length > 1 && !editing && (
+          <SkyText type="small" secondary style={styles.hint}>
+            Tap the pencil to reorder or remove cities.
+          </SkyText>
         )}
-      />
+      </ScrollView>
+    </View>
+  );
+}
+
+// The ≡ grip. Press and drag it up or down to move the card.
+// PanResponder is React Native's built-in gesture system: it reports how far the finger moved (dy).
+type DragHandleProps = {
+  cityIndex: number;
+  setDrag: (drag: Drag | null) => void; // a state setter: never changes
+  onDrop: (from: number, dy: number) => void; // only changes when the list itself changes
+};
+
+function DragHandle({ cityIndex, setDrag, onDrop }: DragHandleProps) {
+  // Every input here stays the same during a drag, so the gesture handler isn't replaced
+  // halfway through (that would drop the gesture). The final distance comes from the gesture itself.
+  const responder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponderCapture: () => true,
+        onPanResponderTerminationRequest: () => false, // don't let anything else take over the drag
+        onPanResponderGrant: () => setDrag({ from: cityIndex, dy: 0 }),
+        onPanResponderMove: (_, gesture) => setDrag({ from: cityIndex, dy: gesture.dy }),
+        onPanResponderRelease: (_, gesture) => onDrop(cityIndex, gesture.dy),
+        onPanResponderTerminate: (_, gesture) => onDrop(cityIndex, gesture.dy),
+      }),
+    [cityIndex, setDrag, onDrop],
+  );
+  return (
+    <View {...responder.panHandlers} style={styles.handle} accessibilityLabel="Drag to reorder" accessibilityRole="adjustable">
+      <SymbolView name={{ ios: 'line.3.horizontal', android: 'drag_handle', web: 'drag_handle' }} tintColor="#FFFFFF" size={24} />
     </View>
   );
 }
 
 type CityCardProps = {
   page: CityPage;
-  onPress: () => void;
-  onLongPress: () => void;
+  onPress?: () => void; // none while editing
 };
 
 // A card painted with the city's own sky: name, local time, conditions, temperature, high/low.
-function CityCard({ page, onPress, onLongPress }: CityCardProps) {
+function CityCard({ page, onPress }: CityCardProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   // Same cached request as the city's page on Home, so opening this list is nearly free.
   const { state } = useForecast(page.place?.latitude ?? null, page.place?.longitude ?? null);
@@ -106,16 +220,15 @@ function CityCard({ page, onPress, onLongPress }: CityCardProps) {
   return (
     <Pressable
       onPress={onPress}
-      onLongPress={onLongPress}
+      disabled={!onPress}
       accessibilityRole="button"
-      accessibilityHint={page.isMyLocation ? undefined : 'Long-press to remove'}
       style={({ pressed }) => pressed && styles.pressed}>
       <View style={[styles.card, { backgroundImage: sky.gradient }]}>
         <View style={styles.cardLeft}>
-          <SkyLabel size={22} weight="600">
+          <SkyLabel size={22} weight="600" numberOfLines={1}>
             {title}
           </SkyLabel>
-          <SkyLabel size={13} secondary>
+          <SkyLabel size={13} secondary numberOfLines={1}>
             {subtitle}
           </SkyLabel>
           <View style={styles.spacer} />
@@ -181,11 +294,29 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
   },
   list: {
-    gap: Spacing.three,
+    gap: GAP,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  draggedRow: {
+    zIndex: 10, // above the cards it passes over
+    opacity: 0.9,
+  },
+  cardSlot: {
+    flex: 1,
+  },
+  handle: {
+    width: 36,
+    height: CARD_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   card: {
     flexDirection: 'row',
-    height: 112,
+    height: CARD_HEIGHT,
     padding: Spacing.three,
     borderRadius: Spacing.four,
     overflow: 'hidden',
