@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { getPosition } from 'suncalc';
+import { getPosition, getTimes } from 'suncalc';
 import Svg, { Circle, ClipPath, Defs, Line, Path, Rect } from 'react-native-svg';
 
 import type { ForecastResponse } from '@/api/weather';
@@ -13,11 +13,6 @@ const HORIZON = 0.62; // the horizon line sits at 62% of the chart's height
 const SAMPLES = 96; // one point every 15 minutes
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// "2026-12-14T07:57" → minutes since the place's midnight (477).
-function minutesOfDay(localTime: string): number {
-  return Number(localTime.slice(11, 13)) * 60 + Number(localTime.slice(14, 16));
-}
-
 // The sun's real height in the sky over the whole day, as a curve: the part above
 // the horizon is daytime (yellow), below is night (gray). The dot is the sun right now.
 export function SunCard({ forecast }: { forecast: ForecastResponse }) {
@@ -26,12 +21,18 @@ export function SunCard({ forecast }: { forecast: ForecastResponse }) {
 
   const { current, daily, latitude, longitude, utc_offset_seconds } = forecast;
 
-  // The place's midnight today, as a real moment (UTC milliseconds).
-  const midnight = Date.parse(`${current.time.slice(0, 10)}T00:00:00Z`) - utc_offset_seconds * 1000;
+  // A local time of the place ("2026-12-14T07:57") as a real moment (UTC milliseconds).
+  const toMoment = (localTime: string) => Date.parse(`${localTime}:00Z`) - utc_offset_seconds * 1000;
+
+  // The chart covers 24 hours centered on solar noon (the sun's highest point), not on 12:00:
+  // that keeps the peak in the middle and sunrise/sunset symmetric, wherever the city is in its time zone.
+  const noon = toMoment(`${current.time.slice(0, 10)}T12:00`);
+  const solarNoon = getTimes(new Date(noon), latitude, longitude).solarNoon.getTime();
+  const start = solarNoon - DAY_MS / 2;
 
   // Sun altitude (degrees above the horizon) every 15 minutes, from suncalc.
   const altitudes = Array.from({ length: SAMPLES + 1 }, (_, i) =>
-    getPosition(new Date(midnight + (i / SAMPLES) * DAY_MS), latitude, longitude).altitude,
+    getPosition(new Date(start + (i / SAMPLES) * DAY_MS), latitude, longitude).altitude,
   );
   const highest = Math.max(10, ...altitudes);
   const lowest = Math.min(-10, ...altitudes);
@@ -42,20 +43,22 @@ export function SunCard({ forecast }: { forecast: ForecastResponse }) {
   const top = 14; // room for the sun's glow at noon
   const scale = Math.min((horizonY - top) / highest, (CHART_HEIGHT - horizonY - 4) / -lowest);
   const y = (alt: number) => horizonY - alt * scale;
-  const x = (fractionOfDay: number) => fractionOfDay * width;
+  const x = (fractionOfChart: number) => fractionOfChart * width;
+  const xAt = (moment: number) => x((moment - start) / DAY_MS);
 
   const curve = altitudes.map((alt, i) => `${i === 0 ? 'M' : 'L'} ${x(i / SAMPLES).toFixed(1)} ${y(alt).toFixed(1)}`).join(' ');
 
   // Where the sun is now.
-  const nowFraction = minutesOfDay(current.time) / 1440;
-  const nowAltitude = getPosition(new Date(), latitude, longitude).altitude;
+  const nowDate = new Date();
+  const now = nowDate.getTime();
+  const nowAltitude = getPosition(nowDate, latitude, longitude).altitude;
   const sunUp = nowAltitude > 0;
 
   // Label positions, kept inside the card even for very early sunrises or late sunsets.
   const labelLeft = (centerX: number) =>
     Math.min(Math.max(centerX - TIME_LABEL_WIDTH / 2, 0), Math.max(width - TIME_LABEL_WIDTH, 0));
-  const sunriseLeft = labelLeft(x(minutesOfDay(daily.sunrise[0]) / 1440));
-  const sunsetLeft = labelLeft(x(minutesOfDay(daily.sunset[0]) / 1440));
+  const sunriseLeft = labelLeft(xAt(toMoment(daily.sunrise[0])));
+  const sunsetLeft = labelLeft(xAt(toMoment(daily.sunset[0])));
 
   return (
     <SkyCard style={styles.card}>
@@ -85,8 +88,8 @@ export function SunCard({ forecast }: { forecast: ForecastResponse }) {
 
             {sunUp && (
               <>
-                <Circle cx={x(nowFraction)} cy={y(nowAltitude)} r={13} fill="#FFC83D" opacity={0.25} />
-                <Circle cx={x(nowFraction)} cy={y(nowAltitude)} r={7} fill="#FFD966" stroke="#FFFFFF" strokeWidth={2} />
+                <Circle cx={xAt(now)} cy={y(nowAltitude)} r={13} fill="#FFC83D" opacity={0.25} />
+                <Circle cx={xAt(now)} cy={y(nowAltitude)} r={7} fill="#FFD966" stroke="#FFFFFF" strokeWidth={2} />
               </>
             )}
           </Svg>

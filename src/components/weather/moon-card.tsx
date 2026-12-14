@@ -30,16 +30,19 @@ export function MoonCard({ forecast }: { forecast: ForecastResponse }) {
         <MoonDrawing cycle={moonCycle(now)} size={120} />
         <SkyText style={styles.phase}>{phase.label}</SkyText>
       </View>
+      {/* The times are centered in the right half, as the moon is in the left half. */}
       <View style={styles.right}>
-        <View>
-          <SkyText secondary>Moonrise</SkyText>
-          <SkyText style={styles.time}>
-            {times.alwaysDown ? '—' : formatInZone(times.rise, forecast.timezone)}
-          </SkyText>
-        </View>
-        <View>
-          <SkyText secondary>Moonset</SkyText>
-          <SkyText style={styles.time}>{times.alwaysUp ? '—' : formatInZone(times.set, forecast.timezone)}</SkyText>
+        <View style={styles.times}>
+          <View>
+            <SkyText secondary>Moonrise</SkyText>
+            <SkyText style={styles.time}>
+              {times.alwaysDown ? '—' : formatInZone(times.rise, forecast.timezone)}
+            </SkyText>
+          </View>
+          <View>
+            <SkyText secondary>Moonset</SkyText>
+            <SkyText style={styles.time}>{times.alwaysUp ? '—' : formatInZone(times.set, forecast.timezone)}</SkyText>
+          </View>
         </View>
       </View>
     </SkyCard>
@@ -63,8 +66,10 @@ const styles = StyleSheet.create({
   },
   right: {
     flex: 1,
-    gap: Spacing.three,
-    paddingLeft: Spacing.three,
+    alignItems: 'center', // centers the block of times in this half…
+  },
+  times: {
+    gap: Spacing.three, // …while the labels and times inside stay left-aligned with each other
   },
   time: {
     fontSize: 32,
