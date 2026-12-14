@@ -4,13 +4,23 @@ import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { PlaceProvider } from '@/context/place-context';
+import { ThemePreferenceProvider } from '@/context/theme-preference';
 
 SplashScreen.preventAutoHideAsync();
 
-// Root layout: a Stack with two screens.
-// - (tabs): the tab bar with Home and Explore, with no header of its own.
-// - search: slides up over the tabs as a modal; closing it goes back to where you were.
+// Root layout: a Stack with three screens.
+// - (tabs): the tab bar with Home and Radar, with no header of its own.
+// - search, settings: slide up over the tabs as modals; closing goes back to where you were.
 export default function RootLayout() {
+  return (
+    <ThemePreferenceProvider>
+      <AppShell />
+    </ThemePreferenceProvider>
+  );
+}
+
+function AppShell() {
+  // Follows the Settings choice: ThemePreferenceProvider overrides the app's color scheme.
   const colorScheme = useColorScheme();
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
@@ -19,6 +29,7 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="search" options={{ presentation: 'modal', title: 'Search city' }} />
+          <Stack.Screen name="settings" options={{ presentation: 'modal', title: 'Settings' }} />
         </Stack>
       </PlaceProvider>
     </ThemeProvider>

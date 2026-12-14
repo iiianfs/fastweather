@@ -22,12 +22,11 @@ export default function AppTabs() {
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
-          {/* The screens now live in the (tabs) group, so the typed route for Home is /(tabs)/index. */}
-          <TabTrigger name="home" href="/(tabs)/index" asChild>
+          <TabTrigger name="home" href="/" asChild>
             <TabButton>Home</TabButton>
           </TabTrigger>
-          <TabTrigger name="explore" href="/explore" asChild>
-            <TabButton>Explore</TabButton>
+          <TabTrigger name="radar" href="/radar" asChild>
+            <TabButton>Radar</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>

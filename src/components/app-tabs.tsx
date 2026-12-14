@@ -20,12 +20,10 @@ export default function AppTabs() {
         />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/explore.png')}
-          renderingMode="template"
-        />
+      <NativeTabs.Trigger name="radar">
+        <NativeTabs.Trigger.Label>Radar</NativeTabs.Trigger.Label>
+        {/* System icons: SF Symbol on iOS, Material Symbol on Android. */}
+        <NativeTabs.Trigger.Icon sf="cloud.rain.fill" md="radar" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

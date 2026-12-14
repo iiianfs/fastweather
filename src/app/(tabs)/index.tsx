@@ -84,6 +84,14 @@ export default function HomeScreen() {
             <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} tintColor={theme.text} size={18} />
           </ThemedView>
         </Pressable>
+        <Pressable
+          onPress={() => router.push('/settings')}
+          style={({ pressed }) => pressed && styles.pressed}
+          accessibilityLabel="Settings">
+          <ThemedView type="backgroundElement" style={styles.toolbarButton}>
+            <SymbolView name={{ ios: 'gearshape', android: 'settings', web: 'settings' }} tintColor={theme.text} size={18} />
+          </ThemedView>
+        </Pressable>
       </ThemedView>
 
       <CurrentConditions placeName={place.name ?? 'Your location'} current={current} today={todayRange(daily)} />
