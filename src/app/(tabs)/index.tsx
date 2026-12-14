@@ -1,4 +1,6 @@
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -7,13 +9,19 @@ import { CurrentConditions, todayRange } from '@/components/weather/current-cond
 import { DailyForecast } from '@/components/weather/daily-forecast';
 import { HourlyForecast } from '@/components/weather/hourly-forecast';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useSelectedPlace } from '@/context/place-context';
 import { useForecast } from '@/hooks/use-forecast';
 import { useLocation } from '@/hooks/use-location';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const { selectedPlace, setSelectedPlace } = useSelectedPlace();
   const location = useLocation();
-  const place = location.status === 'ready' ? location.place : null;
+
+  // A city picked in Search wins; otherwise use the GPS (or fallback) place.
+  const gpsPlace = location.status === 'ready' ? location.place : null;
+  const place = selectedPlace ?? gpsPlace;
   const weather = useForecast(place?.latitude ?? null, place?.longitude ?? null);
 
   // Keep content clear of the notch/status bar and the tab bar (same approach as the template's explore.tsx).
@@ -36,8 +44,8 @@ export default function HomeScreen() {
     );
   }
 
-  // Still waiting for the location or for the forecast.
-  if (location.status === 'loading' || weather.status === 'loading') {
+  // Still waiting for a place or for the forecast.
+  if (!place || weather.status === 'loading') {
     return (
       <ThemedView style={styles.centered}>
         <ActivityIndicator size="large" />
@@ -52,13 +60,36 @@ export default function HomeScreen() {
       style={{ backgroundColor: theme.background }}
       contentInset={insets} // iOS
       contentContainerStyle={[styles.content, platformPadding]}>
-      <CurrentConditions
-        placeName={location.place.name ?? 'Your location'}
-        current={current}
-        today={todayRange(daily)}
-      />
+      <ThemedView style={styles.toolbar}>
+        {/* Only offered when a searched city is showing: tapping it goes back to GPS. */}
+        {selectedPlace && (
+          <Pressable
+            onPress={() => setSelectedPlace(null)}
+            style={({ pressed }) => pressed && styles.pressed}
+            accessibilityLabel="Use my location">
+            <ThemedView type="backgroundElement" style={styles.toolbarButton}>
+              <SymbolView
+                name={{ ios: 'location.fill', android: 'my_location', web: 'my_location' }}
+                tintColor={theme.text}
+                size={18}
+              />
+            </ThemedView>
+          </Pressable>
+        )}
+        <Pressable
+          onPress={() => router.push('/search')}
+          style={({ pressed }) => pressed && styles.pressed}
+          accessibilityLabel="Search city">
+          <ThemedView type="backgroundElement" style={styles.toolbarButton}>
+            <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} tintColor={theme.text} size={18} />
+          </ThemedView>
+        </Pressable>
+      </ThemedView>
 
-      {location.source === 'fallback' && (
+      <CurrentConditions placeName={place.name ?? 'Your location'} current={current} today={todayRange(daily)} />
+
+      {/* The "location is off" notice only makes sense while we're showing the GPS place. */}
+      {!selectedPlace && location.status === 'ready' && location.source === 'fallback' && (
         <ThemedView type="backgroundElement" style={styles.notice}>
           <ThemedText type="small">Location is off, so this is a default city.</ThemedText>
           {/* Once the user picks "Don't allow", apps can't show the dialog again: only Settings can change it. */}
@@ -94,6 +125,21 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
+  },
+  toolbar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: Spacing.two,
+  },
+  toolbarButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.6,
   },
   notice: {
     padding: Spacing.three,
