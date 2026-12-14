@@ -1,8 +1,10 @@
-import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
+import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SkyBackground, SkyCard, SkyText, useSky } from '@/components/sky/sky';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { CurrentConditions, todayRange } from '@/components/weather/current-conditions';
@@ -12,11 +14,11 @@ import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useSelectedPlace } from '@/context/place-context';
 import { useForecast } from '@/hooks/use-forecast';
 import { useLocation } from '@/hooks/use-location';
-import { useTheme } from '@/hooks/use-theme';
 import { formatClock } from '@/utils/format';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const isFocused = useIsFocused();
   const { selectedPlace, setSelectedPlace, hydrated } = useSelectedPlace();
   const location = useLocation();
 
@@ -26,8 +28,7 @@ export default function HomeScreen() {
   const place = hydrated ? (selectedPlace ?? gpsPlace) : null;
   const { state: weather, refresh, refreshing } = useForecast(place?.latitude ?? null, place?.longitude ?? null);
 
-  // Keep content clear of the notch/status bar and the tab bar (same approach as the template's explore.tsx).
-  const theme = useTheme();
+  // Keep content clear of the notch/status bar and the tab bar.
   const safeArea = useSafeAreaInsets();
   const insets = { ...safeArea, bottom: safeArea.bottom + BottomTabInset + Spacing.three };
   const platformPadding = Platform.select({
@@ -58,75 +59,82 @@ export default function HomeScreen() {
   const { current, hourly, daily } = weather.forecast;
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentInset={insets} // iOS
-      contentContainerStyle={[styles.content, platformPadding]}
-      // Pull down from the top to fetch the forecast again.
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={refresh}
-          progressViewOffset={insets.top} // Android: show the spinner below the status bar
-          tintColor={theme.textSecondary}
-        />
-      }>
-      <ThemedView style={styles.toolbar}>
-        {/* Only offered when a searched city is showing: tapping it goes back to GPS. */}
-        {selectedPlace && (
-          <Pressable
-            onPress={() => setSelectedPlace(null)}
-            style={({ pressed }) => pressed && styles.pressed}
-            accessibilityLabel="Use my location">
-            <ThemedView type="backgroundElement" style={styles.toolbarButton}>
-              <SymbolView
-                name={{ ios: 'location.fill', android: 'my_location', web: 'my_location' }}
-                tintColor={theme.text}
-                size={18}
-              />
-            </ThemedView>
-          </Pressable>
-        )}
-        <Pressable
-          onPress={() => router.push('/search')}
-          style={({ pressed }) => pressed && styles.pressed}
-          accessibilityLabel="Search city">
-          <ThemedView type="backgroundElement" style={styles.toolbarButton}>
-            <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} tintColor={theme.text} size={18} />
-          </ThemedView>
-        </Pressable>
-        <Pressable
-          onPress={() => router.push('/settings')}
-          style={({ pressed }) => pressed && styles.pressed}
-          accessibilityLabel="Settings">
-          <ThemedView type="backgroundElement" style={styles.toolbarButton}>
-            <SymbolView name={{ ios: 'gearshape', android: 'settings', web: 'settings' }} tintColor={theme.text} size={18} />
-          </ThemedView>
-        </Pressable>
-      </ThemedView>
-
-      <CurrentConditions placeName={place.name ?? 'Your location'} current={current} today={todayRange(daily)} />
-
-      {/* The "location is off" notice only makes sense while we're showing the GPS place. */}
-      {!selectedPlace && location.status === 'ready' && location.source === 'fallback' && (
-        <ThemedView type="backgroundElement" style={styles.notice}>
-          <ThemedText type="small">Location is off, so this is a default city.</ThemedText>
-          {/* Once the user picks "Don't allow", apps can't show the dialog again: only Settings can change it. */}
-          {!location.canAskAgain && (
-            <Pressable onPress={() => Linking.openSettings()}>
-              <ThemedText type="linkPrimary">Enable location in Settings</ThemedText>
-            </Pressable>
+    // The whole screen is a sky that matches the current weather and time of day.
+    <SkyBackground code={current.weather_code} isDay={current.is_day === 1}>
+      {/* White status bar icons over the sky, only while this tab is on screen. */}
+      {isFocused && <StatusBar style="light" />}
+      <ScrollView
+        contentInset={insets} // iOS
+        contentContainerStyle={[styles.content, platformPadding]}
+        // Pull down from the top to fetch the forecast again.
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            progressViewOffset={insets.top} // Android: show the spinner below the status bar
+            tintColor="#FFFFFF"
+          />
+        }>
+        <View style={styles.toolbar}>
+          {/* Only offered when a searched city is showing: tapping it goes back to GPS. */}
+          {selectedPlace && (
+            <ToolbarButton
+              label="Use my location"
+              icon={{ ios: 'location.fill', android: 'my_location', web: 'my_location' }}
+              onPress={() => setSelectedPlace(null)}
+            />
           )}
-        </ThemedView>
-      )}
+          <ToolbarButton
+            label="Search city"
+            icon={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+            onPress={() => router.push('/search')}
+          />
+          <ToolbarButton
+            label="Settings"
+            icon={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
+            onPress={() => router.push('/settings')}
+          />
+        </View>
 
-      <HourlyForecast hourly={hourly} currentTime={current.time} />
-      <DailyForecast daily={daily} />
+        <CurrentConditions placeName={place.name ?? 'Your location'} current={current} today={todayRange(daily)} />
 
-      <ThemedText type="small" themeColor="textSecondary" style={styles.attribution}>
-        Updated {formatClock(weather.fetchedAt)} · Weather data by Open-Meteo.com
-      </ThemedText>
-    </ScrollView>
+        {/* The "location is off" notice only makes sense while we're showing the GPS place. */}
+        {!selectedPlace && location.status === 'ready' && location.source === 'fallback' && (
+          <SkyCard style={styles.notice}>
+            <SkyText type="small">Location is off, so this is a default city.</SkyText>
+            {/* Once the user picks "Don't allow", apps can't show the dialog again: only Settings can change it. */}
+            {!location.canAskAgain && (
+              <Pressable onPress={() => Linking.openSettings()}>
+                <SkyText type="smallBold" style={styles.link}>
+                  Enable location in Settings
+                </SkyText>
+              </Pressable>
+            )}
+          </SkyCard>
+        )}
+
+        <HourlyForecast hourly={hourly} currentTime={current.time} />
+        <DailyForecast daily={daily} />
+
+        <SkyText type="small" secondary style={styles.attribution}>
+          Updated {formatClock(weather.fetchedAt)} · Weather data by Open-Meteo.com
+        </SkyText>
+      </ScrollView>
+    </SkyBackground>
+  );
+}
+
+type SymbolName = React.ComponentProps<typeof SymbolView>['name'];
+
+// Round frosted button in the top bar.
+function ToolbarButton({ label, icon, onPress }: { label: string; icon: SymbolName; onPress: () => void }) {
+  const sky = useSky();
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={label} style={({ pressed }) => pressed && styles.pressed}>
+      <SkyCard style={styles.toolbarButton}>
+        <SymbolView name={icon} tintColor={sky.text} size={18} />
+      </SkyCard>
+    </Pressable>
   );
 }
 
@@ -162,8 +170,11 @@ const styles = StyleSheet.create({
   },
   notice: {
     padding: Spacing.three,
-    borderRadius: Spacing.three,
     alignItems: 'center',
+    gap: Spacing.one,
+  },
+  link: {
+    textDecorationLine: 'underline',
   },
   attribution: {
     textAlign: 'center',

@@ -114,7 +114,12 @@ export function describeWeatherCode(code: number): string {
 // scheme picks the icon set that contrasts with the background.
 export function weatherIcon(code: number, isDay = true, scheme: 'light' | 'dark' = 'dark') {
   const icons = scheme === 'light' ? ICONS_LIGHT : ICONS;
+  return icons[weatherIconName(code, isDay)];
+}
+
+// The icon's name ("partly-cloudy-night-rain"), shared by the static and animated icon sets.
+export function weatherIconName(code: number, isDay = true): IconName {
   const info = CODES[code];
-  if (!info) return icons['not-available'];
-  return icons[isDay ? info.day : (info.night ?? info.day)];
+  if (!info) return 'not-available';
+  return isDay ? info.day : (info.night ?? info.day);
 }

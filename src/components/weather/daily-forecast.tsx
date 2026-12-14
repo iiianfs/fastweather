@@ -1,11 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { DailyWeather } from '@/api/weather';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { SkyCard, SkyText, useSky } from '@/components/sky/sky';
 import { WeatherIcon } from '@/components/weather/weather-icon';
+import { TEMPERATURE_GRADIENT } from '@/constants/sky';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import { formatTemp, formatWeekday } from '@/utils/format';
 
 type Props = {
@@ -13,7 +12,7 @@ type Props = {
 };
 
 export function DailyForecast({ daily }: Props) {
-  const theme = useTheme();
+  const sky = useSky();
 
   // Coldest and warmest temperature of the whole week, so every day's bar
   // is drawn on the same scale and you can compare days at a glance.
@@ -22,10 +21,10 @@ export function DailyForecast({ daily }: Props) {
   const span = weekMax - weekMin || 1; // avoid dividing by 0
 
   return (
-    <ThemedView type="backgroundElement" style={styles.card}>
-      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
+    <SkyCard style={styles.card}>
+      <SkyText type="caption" secondary>
         {daily.time.length}-DAY FORECAST
-      </ThemedText>
+      </SkyText>
 
       {daily.time.map((day, i) => {
         const min = daily.temperature_2m_min[i];
@@ -34,45 +33,41 @@ export function DailyForecast({ daily }: Props) {
 
         // Where this day's range sits on the week's scale, as percentages of the track.
         const left = ((min - weekMin) / span) * 100;
-        const width = ((max - min) / span) * 100;
+        const width = Math.max(((max - min) / span) * 100, 4); // never thinner than a dot
 
         return (
-          <ThemedView key={day} type="backgroundElement" style={styles.row}>
-            <ThemedText style={styles.day}>{i === 0 ? 'Today' : formatWeekday(day)}</ThemedText>
+          <View key={day} style={[styles.row, { borderTopColor: sky.cardBorder }]}>
+            <SkyText style={styles.day}>{i === 0 ? 'Today' : formatWeekday(day)}</SkyText>
             <View style={styles.iconColumn}>
-              <WeatherIcon code={daily.weather_code[i]} size={32} />
-              {rain >= 20 && <ThemedText style={styles.rain}>{rain}%</ThemedText>}
+              <WeatherIcon code={daily.weather_code[i]} size={30} onSky />
+              {rain >= 20 && <SkyText style={styles.rain}>{rain}%</SkyText>}
             </View>
-            <ThemedText type="small" themeColor="textSecondary" style={styles.temp}>
+            <SkyText secondary style={styles.temp}>
               {formatTemp(min)}
-            </ThemedText>
-            <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
-              <View style={[styles.range, { left: `${left}%`, width: `${width}%` }]} />
+            </SkyText>
+            <View style={[styles.track, { backgroundColor: sky.track }]}>
+              <View style={[styles.range, { left: `${left}%`, width: `${width}%`, backgroundImage: TEMPERATURE_GRADIENT }]} />
             </View>
-            <ThemedText type="smallBold" style={styles.temp}>
-              {formatTemp(max)}
-            </ThemedText>
-          </ThemedView>
+            <SkyText style={styles.temp}>{formatTemp(max)}</SkyText>
+          </View>
         );
       })}
-    </ThemedView>
+    </SkyCard>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Spacing.three,
-    paddingVertical: Spacing.three,
+    paddingTop: Spacing.three,
     paddingHorizontal: Spacing.three,
-  },
-  heading: {
-    marginBottom: Spacing.one,
+    paddingBottom: Spacing.one,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
     paddingVertical: Spacing.two,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   day: {
     width: 56,
@@ -84,7 +79,7 @@ const styles = StyleSheet.create({
   rain: {
     fontSize: 11,
     lineHeight: 14,
-    color: '#3c87f7',
+    color: '#8FD3FF',
   },
   temp: {
     width: 36,
@@ -92,7 +87,7 @@ const styles = StyleSheet.create({
   },
   track: {
     flex: 1, // takes all the space left in the row
-    height: 6,
+    height: 5,
     borderRadius: 3,
     overflow: 'hidden',
   },
@@ -101,6 +96,5 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     borderRadius: 3,
-    backgroundColor: '#f5a623',
   },
 });
