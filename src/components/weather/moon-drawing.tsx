@@ -43,7 +43,15 @@ function shadowPath(cx: number, cy: number, r: number, cycle: number): string {
   return `M ${top} A ${r} ${r} 0 0 ${right ? 1 : 0} ${bottom} A ${rx} ${r} 0 0 ${sweep} ${top} Z`;
 }
 
-export function MoonDrawing({ cycle, size }: { cycle: number; size: number }) {
+type MoonDrawingProps = {
+  cycle: number;
+  size: number;
+  // South of the equator people face north to see the moon, so it appears turned upside
+  // down: the lit side is on the left while waxing, and the seas are flipped too.
+  southern?: boolean;
+};
+
+export function MoonDrawing({ cycle, size, southern = false }: MoonDrawingProps) {
   const r = size / 2 - 1;
   const c = size / 2;
   const nearlyFull = Math.abs(cycle - 0.5) < 0.02;
@@ -52,7 +60,8 @@ export function MoonDrawing({ cycle, size }: { cycle: number; size: number }) {
   const softCycle = cycle < 0.5 ? cycle - 0.015 : cycle + 0.015;
 
   return (
-    <Svg width={size} height={size}>
+    // Turning the whole drawing 180° is exactly how the same moon looks from the other hemisphere.
+    <Svg width={size} height={size} style={southern ? { transform: [{ rotate: '180deg' }] } : undefined}>
       <Defs>
         {/* Brighter in the middle, darker at the rim: makes the disc look round. */}
         <RadialGradient id="moonSurface" cx="45%" cy="40%" r="60%">

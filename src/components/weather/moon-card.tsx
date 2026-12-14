@@ -27,7 +27,7 @@ export function MoonCard({ forecast }: { forecast: ForecastResponse }) {
   return (
     <SkyCard style={styles.card}>
       <View style={styles.left}>
-        <MoonDrawing cycle={moonCycle(now)} size={120} />
+        <MoonDrawing cycle={moonCycle(now)} size={120} southern={forecast.latitude < 0} />
         <SkyText style={styles.phase}>{phase.label}</SkyText>
       </View>
       {/* The times are centered in the right half, as the moon is in the left half. */}
