@@ -1,10 +1,10 @@
-import { SymbolView } from 'expo-symbols';
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { aqiCategory, mainPollutant } from '@/api/air-quality';
 import type { ForecastResponse } from '@/api/weather';
-import { SkyText, useSky } from '@/components/sky/sky';
 import { DetailCard, DetailGrid } from '@/components/weather/detail-card';
+import { WindCompass } from '@/components/weather/wind-compass';
 import { useAirQuality } from '@/hooks/use-air-quality';
 import { formatTemp } from '@/utils/format';
 import {
@@ -54,10 +54,10 @@ export function WeatherDetails({ forecast }: { forecast: ForecastResponse }) {
           key="wind"
           icon={{ ios: 'wind', android: 'air', web: 'air' }}
           title="WIND"
-          value={`${Math.round(current.wind_speed_10m)} km/h`}
           label={`From the ${compassPoint(current.wind_direction_10m)}`}
-          footer={`Gusts up to ${Math.round(current.wind_gusts_10m)} km/h`}>
-          <WindArrow fromDegrees={current.wind_direction_10m} />
+          footer={`Gusts ${Math.round(current.wind_gusts_10m)} km/h`}>
+          {/* The compass shows the speed in its center, so the tile has no separate value. */}
+          <FittedCompass fromDegrees={current.wind_direction_10m} speed={current.wind_speed_10m} />
         </DetailCard>,
 
         <DetailCard
@@ -132,17 +132,17 @@ function UvBar({ uv }: { uv: number }) {
   );
 }
 
-// A small compass: the arrow points where the wind is blowing TO (opposite of where it comes from).
-function WindArrow({ fromDegrees }: { fromDegrees: number }) {
-  const sky = useSky();
+// The compass as big as the free space in the tile allows (tiles change size with the screen).
+function FittedCompass({ fromDegrees, speed }: { fromDegrees: number; speed: number }) {
+  const [size, setSize] = useState(0);
   return (
-    <View style={[styles.compass, { borderColor: sky.cardBorder }]}>
-      <SkyText type="caption" secondary style={styles.north}>
-        N
-      </SkyText>
-      <View style={{ transform: [{ rotate: `${fromDegrees + 180}deg` }] }}>
-        <SymbolView name={{ ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' }} tintColor={sky.text} size={22} />
-      </View>
+    <View
+      style={styles.compassBox}
+      onLayout={(e: LayoutChangeEvent) => {
+        const { width, height } = e.nativeEvent.layout;
+        setSize(Math.floor(Math.min(width, height)));
+      }}>
+      {size > 0 && <WindCompass size={size} fromDegrees={fromDegrees} speed={speed} />}
     </View>
   );
 }
@@ -167,19 +167,10 @@ const styles = StyleSheet.create({
   aqiTrack: {
     backgroundImage: 'linear-gradient(90deg, #4CD964 0%, #FFCC00 17%, #FF9500 33%, #FF3B30 50%, #AF52DE 67%, #7E0023 100%)',
   },
-  compass: {
-    alignSelf: 'flex-end',
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 1.5,
+  compassBox: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  north: {
-    position: 'absolute',
-    top: 1,
-    fontSize: 9,
-    lineHeight: 11,
+    marginVertical: 4,
   },
 });

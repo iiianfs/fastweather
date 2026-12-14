@@ -10,7 +10,7 @@ type SymbolName = React.ComponentProps<typeof SymbolView>['name'];
 type DetailCardProps = {
   icon: SymbolName;
   title: string; // "UV INDEX"
-  value: string; // "6"
+  value?: string; // "6"; left out when the picture shows the value itself (wind compass)
   label?: string; // "High", under the value
   footer?: string; // a sentence at the bottom
   children?: ReactNode; // an optional picture between the value and the footer (bar, compass…)
@@ -27,7 +27,7 @@ export function DetailCard({ icon, title, value, label, footer, children }: Deta
           {title}
         </SkyText>
       </View>
-      <SkyText type="subtitle">{value}</SkyText>
+      {value !== undefined && <SkyText type="subtitle">{value}</SkyText>}
       {label && <SkyText type="smallBold">{label}</SkyText>}
       <View style={styles.middle}>{children}</View>
       {footer && (
