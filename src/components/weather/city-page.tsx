@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,7 +14,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import type { CityPage as CityPageData } from '@/context/weather-context';
 import { useForecast } from '@/hooks/use-forecast';
 import type { LocationState } from '@/hooks/use-location';
-import { formatClock } from '@/utils/format';
+import { formatAge, formatClock } from '@/utils/format';
 
 type Props = {
   page: CityPageData;
@@ -58,6 +59,10 @@ export function CityPage({ page, location, width, bottomBarHeight }: Props) {
 
   const { current, hourly, daily } = state.forecast;
 
+  // The place's clock right now ("2026-12-14T22:47"). With saved data the forecast's own
+  // "current" time can be hours old, so the hourly strip starts from the real hour instead.
+  const placeNow = new Date(new Date().getTime() + state.forecast.utc_offset_seconds * 1000).toISOString().slice(0, 16);
+
   return (
     <View style={{ width }}>
       {/* The page's sky matches its own weather and time of day. */}
@@ -81,6 +86,19 @@ export function CityPage({ page, location, width, bottomBarHeight }: Props) {
             today={todayRange(daily)}
           />
 
+          {/* Saved data shown because the download failed (no signal, airplane mode…). */}
+          {state.offline && (
+            <SkyCard style={styles.offline}>
+              <SymbolView name={{ ios: 'wifi.slash', android: 'cloud_off', web: 'cloud_off' }} tintColor="#FFFFFF" size={18} />
+              <View style={styles.offlineText}>
+                <SkyText type="smallBold">No connection</SkyText>
+                <SkyText type="small" secondary>
+                  Showing the forecast from {formatAge(state.fetchedAt)}. Pull down to try again.
+                </SkyText>
+              </View>
+            </SkyCard>
+          )}
+
           {/* The "location is off" notice only makes sense on My Location. */}
           {page.isMyLocation && location.status === 'ready' && location.source === 'fallback' && (
             <SkyCard style={styles.notice}>
@@ -96,7 +114,7 @@ export function CityPage({ page, location, width, bottomBarHeight }: Props) {
             </SkyCard>
           )}
 
-          <HourlyForecast hourly={hourly} currentTime={current.time} />
+          <HourlyForecast hourly={hourly} currentTime={placeNow} />
           <DailyForecast daily={daily} />
           <RadarPreview place={place} />
           <WeatherDetails forecast={state.forecast} />
@@ -126,6 +144,15 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
+  },
+  offline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+  },
+  offlineText: {
+    flex: 1,
   },
   notice: {
     padding: Spacing.three,

@@ -13,6 +13,17 @@ export function formatClock(timestampMs: number): string {
   return new Date(timestampMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+// How long ago something happened, for "Showing the forecast from 3 hours ago".
+export function formatAge(timestampMs: number): string {
+  const minutes = Math.max(0, Math.round((new Date().getTime() - timestampMs) / 60000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
+  const days = Math.round(hours / 24);
+  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+}
+
 // "2026-12-14T18:00" → "18:00"
 export function formatHour(isoLocal: string): string {
   return isoLocal.slice(11, 16);

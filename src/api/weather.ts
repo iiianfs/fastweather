@@ -1,6 +1,8 @@
 // Open-Meteo forecast API: https://open-meteo.com/en/docs
 // Free for non-commercial use, no API key. Attribution required.
 
+import { saveForecast } from '@/utils/forecast-store';
+
 const BASE_URL = 'https://api.open-meteo.com/v1/forecast';
 
 // Shape of the part of the response we use.
@@ -69,6 +71,8 @@ export function getForecast(latitude: number, longitude: number, force = false):
 
   const promise = fetchForecast(latitude, longitude);
   cache.set(key, { at: Date.now(), promise });
+  // Save every fresh download on the phone, once, for offline use and instant startup.
+  promise.then((forecast) => saveForecast(latitude, longitude, { forecast, fetchedAt: Date.now() })).catch(() => {});
   // A failed request must not stay cached, or every screen would keep getting the error.
   promise.catch(() => {
     if (cache.get(key)?.promise === promise) cache.delete(key);

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import type { Place } from '@/hooks/use-location';
+import { deleteStoredForecast } from '@/utils/forecast-store';
 
 // Saved cities, like the iOS Weather list.
 // Home shows one page per city: page 0 is always "My Location" (GPS),
@@ -109,6 +110,8 @@ export function CitiesProvider({ children }: { children: ReactNode }) {
   function removeCity(id: string) {
     const index = cities.findIndex((c) => c.id === id);
     if (index < 0) return;
+    // Its saved forecast isn't needed any more.
+    deleteStoredForecast(cities[index].latitude, cities[index].longitude);
     const next = cities.filter((c) => c.id !== id);
     // Keep looking at the same city if possible; if it was the one removed, show the page before it.
     const removedPage = index + 1;
