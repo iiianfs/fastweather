@@ -48,7 +48,8 @@ export type DailyWeather = {
 export type ForecastResponse = {
   latitude: number;
   longitude: number;
-  timezone: string;
+  timezone: string; // "America/Mexico_City"
+  utc_offset_seconds: number; // the place's offset from UTC right now, e.g. -21600
   current: CurrentWeather;
   hourly: HourlyWeather;
   daily: DailyWeather;

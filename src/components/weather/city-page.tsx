@@ -6,6 +6,8 @@ import { CurrentConditions, todayRange } from '@/components/weather/current-cond
 import { DailyForecast } from '@/components/weather/daily-forecast';
 import { HourlyForecast } from '@/components/weather/hourly-forecast';
 import { RadarPreview } from '@/components/weather/radar-preview';
+import { MoonCard } from '@/components/weather/moon-card';
+import { SunCard } from '@/components/weather/sun-card';
 import { WeatherDetails } from '@/components/weather/weather-details';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import type { CityPage as CityPageData } from '@/context/weather-context';
@@ -98,6 +100,8 @@ export function CityPage({ page, location, width, bottomBarHeight }: Props) {
           <DailyForecast daily={daily} />
           <RadarPreview place={place} />
           <WeatherDetails forecast={state.forecast} />
+          <SunCard forecast={state.forecast} />
+          <MoonCard forecast={state.forecast} />
 
           <SkyText type="small" secondary style={styles.attribution}>
             Updated {formatClock(state.fetchedAt)} · Weather data by Open-Meteo.com

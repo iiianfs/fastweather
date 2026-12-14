@@ -1,7 +1,7 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CityPage } from '@/components/weather/city-page';
 import { Spacing } from '@/constants/theme';
 import { useCities } from '@/context/cities-context';
+import { PagerLockContext } from '@/context/pager-lock';
 import { useWeather, type CityPage as CityPageData } from '@/context/weather-context';
 
 const BAR_HEIGHT = 52;
@@ -43,6 +44,10 @@ export default function HomeScreen() {
     listRef.current?.scrollToIndex({ index: activePage, animated: false });
   }, [activePage, hydrated]);
 
+  // True while a finger is on an inner carousel (the hourly strip): city swiping pauses.
+  const [pagingLocked, setPagingLocked] = useState(false);
+  const pagerLock = { lock: () => setPagingLocked(true), unlock: () => setPagingLocked(false) };
+
   // After a swipe settles, the page under the screen becomes the active one.
   function onSwipeEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const page = Math.round(event.nativeEvent.contentOffset.x / width);
@@ -65,9 +70,11 @@ export default function HomeScreen() {
       {/* White status bar icons over the sky, only while Home is on top. */}
       {isFocused && <StatusBar style="light" />}
 
+      <PagerLockContext value={pagerLock}>
       <FlatList
         ref={listRef}
         data={pages}
+        scrollEnabled={!pagingLocked}
         keyExtractor={(page) => page.key}
         horizontal
         pagingEnabled // stops exactly on a page after each swipe
@@ -84,6 +91,7 @@ export default function HomeScreen() {
           <CityPage page={item} location={location} width={width} bottomBarHeight={BAR_HEIGHT} />
         )}
       />
+      </PagerLockContext>
 
       {/* Bottom bar: radar on the left, one dot per page in the middle, the Cities list on the right. */}
       <View style={[styles.bar, { height: BAR_HEIGHT + safeArea.bottom, paddingBottom: safeArea.bottom }]}>

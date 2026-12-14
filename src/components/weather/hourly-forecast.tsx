@@ -4,6 +4,7 @@ import type { HourlyWeather } from '@/api/weather';
 import { SkyCard, SkyText, useSky } from '@/components/sky/sky';
 import { WeatherIcon } from '@/components/weather/weather-icon';
 import { Spacing } from '@/constants/theme';
+import { usePagerLock } from '@/context/pager-lock';
 import { formatHour, formatTemp } from '@/utils/format';
 
 type Props = {
@@ -14,6 +15,7 @@ type Props = {
 
 export function HourlyForecast({ hourly, currentTime, hours = 24 }: Props) {
   const sky = useSky();
+  const pagerLock = usePagerLock();
 
   // hourly.time starts at midnight today. Find the current hour and show the next `hours` from there.
   // Comparing ISO strings works because they sort the same as the dates they represent.
@@ -27,7 +29,16 @@ export function HourlyForecast({ hourly, currentTime, hours = 24 }: Props) {
         NEXT {hours} HOURS
       </SkyText>
       <View style={[styles.divider, { backgroundColor: sky.cardBorder }]} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.row}
+        nestedScrollEnabled
+        // While a finger is on the strip, Home stops switching cities so this strip gets the swipe.
+        onTouchStart={pagerLock.lock}
+        onTouchEnd={pagerLock.unlock}
+        onTouchCancel={pagerLock.unlock}
+        onScrollEndDrag={pagerLock.unlock}>
         {indexes.map((i, position) => {
           const rain = hourly.precipitation_probability[i];
           return (

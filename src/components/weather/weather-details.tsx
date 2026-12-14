@@ -1,16 +1,17 @@
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
+import { aqiCategory, mainPollutant } from '@/api/air-quality';
 import type { ForecastResponse } from '@/api/weather';
 import { SkyText, useSky } from '@/components/sky/sky';
 import { DetailCard, DetailGrid } from '@/components/weather/detail-card';
+import { useAirQuality } from '@/hooks/use-air-quality';
 import { formatTemp } from '@/utils/format';
 import {
   compassPoint,
   feelsLikeNote,
   formatDistance,
   formatRain,
-  nextSunEvent,
   pressureTrend,
   uvCategory,
   visibilityNote,
@@ -19,13 +20,26 @@ import {
 // The grid of detail tiles under the forecast, like the iOS Weather app.
 export function WeatherDetails({ forecast }: { forecast: ForecastResponse }) {
   const { current, daily } = forecast;
-  const sun = nextSunEvent(forecast);
   const tomorrowRain = daily.precipitation_sum[1] ?? 0;
   const trend = pressureTrend(forecast);
+  const air = useAirQuality(forecast.latitude, forecast.longitude);
 
   return (
     <DetailGrid
       cards={[
+        // Air quality comes from a second request; until it arrives (or if it fails) the tile is left out.
+        air && (
+          <DetailCard
+            key="air"
+            icon={{ ios: 'aqi.medium', android: 'airwave', web: 'airwave' }}
+            title="AIR QUALITY"
+            value={String(air.us_aqi)}
+            label={aqiCategory(air.us_aqi).label}
+            footer={`Main pollutant: ${mainPollutant(air)}.`}>
+            <AqiBar aqi={air.us_aqi} />
+          </DetailCard>
+        ),
+
         <DetailCard
           key="uv"
           icon={{ ios: 'sun.max.fill', android: 'light_mode', web: 'light_mode' }}
@@ -35,18 +49,6 @@ export function WeatherDetails({ forecast }: { forecast: ForecastResponse }) {
           footer={`Today's max: ${Math.round(daily.uv_index_max[0])}`}>
           <UvBar uv={current.uv_index} />
         </DetailCard>,
-
-        <DetailCard
-          key="sun"
-          icon={
-            sun.title === 'SUNRISE'
-              ? { ios: 'sunrise.fill', android: 'wb_twilight', web: 'wb_twilight' }
-              : { ios: 'sunset.fill', android: 'wb_twilight', web: 'wb_twilight' }
-          }
-          title={sun.title}
-          value={sun.time}
-          footer={sun.footer}
-        />,
 
         <DetailCard
           key="wind"
@@ -104,8 +106,19 @@ export function WeatherDetails({ forecast }: { forecast: ForecastResponse }) {
           label="hPa"
           footer={trend === 'Steady' ? 'Steady over the last 3 hours.' : `${trend} over the last 3 hours.`}
         />,
-      ]}
+
+      ].filter(Boolean)}
     />
+  );
+}
+
+// US AQI scale from green (good) to maroon (hazardous), with a dot at the current value.
+function AqiBar({ aqi }: { aqi: number }) {
+  const position = Math.min(aqi / 300, 1) * 100;
+  return (
+    <View style={[styles.uvTrack, styles.aqiTrack]}>
+      <View style={[styles.uvDot, { left: `${position}%` }]} />
+    </View>
   );
 }
 
@@ -150,6 +163,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: 'rgba(0, 0, 0, 0.35)',
+  },
+  aqiTrack: {
+    backgroundImage: 'linear-gradient(90deg, #4CD964 0%, #FFCC00 17%, #FF9500 33%, #FF3B30 50%, #AF52DE 67%, #7E0023 100%)',
   },
   compass: {
     alignSelf: 'flex-end',
