@@ -32,9 +32,10 @@ export default function RadarScreen() {
   const safeArea = useSafeAreaInsets();
 
   // Same place as Home: the searched city, or the GPS/fallback location.
-  const { selectedPlace } = useSelectedPlace();
+  const { selectedPlace, hydrated } = useSelectedPlace();
   const location = useLocation();
-  const place = selectedPlace ?? (location.status === 'ready' ? location.place : null);
+  const gpsPlace = location.status === 'ready' ? location.place : null;
+  const place = hydrated ? (selectedPlace ?? gpsPlace) : null;
 
   const basemap = useBasemap(scheme);
   const radar = useRadarFrames();

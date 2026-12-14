@@ -1,4 +1,4 @@
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,16 +13,18 @@ import { useSelectedPlace } from '@/context/place-context';
 import { useForecast } from '@/hooks/use-forecast';
 import { useLocation } from '@/hooks/use-location';
 import { useTheme } from '@/hooks/use-theme';
+import { formatClock } from '@/utils/format';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { selectedPlace, setSelectedPlace } = useSelectedPlace();
+  const { selectedPlace, setSelectedPlace, hydrated } = useSelectedPlace();
   const location = useLocation();
 
   // A city picked in Search wins; otherwise use the GPS (or fallback) place.
+  // Wait for the saved city to be read first, so we don't load the wrong place and then jump.
   const gpsPlace = location.status === 'ready' ? location.place : null;
-  const place = selectedPlace ?? gpsPlace;
-  const weather = useForecast(place?.latitude ?? null, place?.longitude ?? null);
+  const place = hydrated ? (selectedPlace ?? gpsPlace) : null;
+  const { state: weather, refresh, refreshing } = useForecast(place?.latitude ?? null, place?.longitude ?? null);
 
   // Keep content clear of the notch/status bar and the tab bar (same approach as the template's explore.tsx).
   const theme = useTheme();
@@ -59,7 +61,16 @@ export default function HomeScreen() {
     <ScrollView
       style={{ backgroundColor: theme.background }}
       contentInset={insets} // iOS
-      contentContainerStyle={[styles.content, platformPadding]}>
+      contentContainerStyle={[styles.content, platformPadding]}
+      // Pull down from the top to fetch the forecast again.
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={refresh}
+          progressViewOffset={insets.top} // Android: show the spinner below the status bar
+          tintColor={theme.textSecondary}
+        />
+      }>
       <ThemedView style={styles.toolbar}>
         {/* Only offered when a searched city is showing: tapping it goes back to GPS. */}
         {selectedPlace && (
@@ -113,7 +124,7 @@ export default function HomeScreen() {
       <DailyForecast daily={daily} />
 
       <ThemedText type="small" themeColor="textSecondary" style={styles.attribution}>
-        Weather data by Open-Meteo.com
+        Updated {formatClock(weather.fetchedAt)} · Weather data by Open-Meteo.com
       </ThemedText>
     </ScrollView>
   );

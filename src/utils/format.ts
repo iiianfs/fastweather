@@ -7,6 +7,12 @@ export function formatTemp(celsius: number): string {
   return `${Math.round(celsius)}°`;
 }
 
+// A moment on the phone's clock (milliseconds since 1970) → "18:42", in the phone's format.
+// Different from formatHour: this is "now" for the user, not a local time of the forecast place.
+export function formatClock(timestampMs: number): string {
+  return new Date(timestampMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
 // "2026-12-14T18:00" → "18:00"
 export function formatHour(isoLocal: string): string {
   return isoLocal.slice(11, 16);
