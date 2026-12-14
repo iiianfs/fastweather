@@ -9,9 +9,11 @@ import { WeatherProvider } from '@/context/weather-context';
 
 SplashScreen.preventAutoHideAsync();
 
-// Root layout: a Stack with three screens.
-// - (tabs): the tab bar with Home and Radar, with no header of its own.
-// - search, settings: slide up over the tabs as modals; closing goes back to where you were.
+// Root layout: one Stack, no tab bar (like the iOS Weather app).
+// - index:    Home, the forecast on its sky.
+// - radar:    full-screen radar map, opened from the map card on Home.
+// - search, settings: slide up as modals over Home.
+// Every screen draws its own header, so the system header is off.
 export default function RootLayout() {
   return (
     <ThemePreferenceProvider>
@@ -28,9 +30,9 @@ function AppShell() {
       <PlaceProvider>
         <WeatherProvider>
           <AnimatedSplashOverlay />
-          {/* Search and Settings draw their own header on the sky (see SkyHeader). */}
           <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="index" />
+            <Stack.Screen name="radar" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
             <Stack.Screen name="search" options={{ presentation: 'modal' }} />
             <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
           </Stack>

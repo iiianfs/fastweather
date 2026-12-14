@@ -34,7 +34,7 @@ export function HourlyForecast({ hourly, currentTime, hours = 24 }: Props) {
             // key must be unique and stable: the time string is both.
             <View key={hourly.time[i]} style={styles.hour}>
               <SkyText type="smallBold">{position === 0 ? 'Now' : formatHour(hourly.time[i])}</SkyText>
-              <WeatherIcon code={hourly.weather_code[i]} isDay={hourly.is_day[i] === 1} size={36} onSky />
+              <WeatherIcon code={hourly.weather_code[i]} isDay={hourly.is_day[i] === 1} size={46} onSky />
               {/* Only show rain chance when it's worth noticing. */}
               <SkyText type="small" style={styles.rain}>
                 {rain >= 20 ? `${rain}%` : ' '}
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
   },
   hour: {
     alignItems: 'center',
-    width: 56,
+    width: 62,
     gap: Spacing.one,
   },
   rain: {

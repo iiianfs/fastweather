@@ -10,7 +10,9 @@ import { ThemedView } from '@/components/themed-view';
 import { CurrentConditions, todayRange } from '@/components/weather/current-conditions';
 import { DailyForecast } from '@/components/weather/daily-forecast';
 import { HourlyForecast } from '@/components/weather/hourly-forecast';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { RadarPreview } from '@/components/weather/radar-preview';
+import { WeatherDetails } from '@/components/weather/weather-details';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useSelectedPlace } from '@/context/place-context';
 import { useWeather } from '@/context/weather-context';
 import { formatClock } from '@/utils/format';
@@ -22,9 +24,9 @@ export default function HomeScreen() {
   // Place, GPS and forecast come from WeatherProvider, shared with the other screens.
   const { place, location, state: weather, refresh, refreshing } = useWeather();
 
-  // Keep content clear of the notch/status bar and the tab bar.
+  // Keep content clear of the notch/status bar and the system navigation bar.
   const safeArea = useSafeAreaInsets();
-  const insets = { ...safeArea, bottom: safeArea.bottom + BottomTabInset + Spacing.three };
+  const insets = { ...safeArea, bottom: safeArea.bottom + Spacing.three };
   const platformPadding = Platform.select({
     android: { paddingTop: insets.top, paddingBottom: insets.bottom },
     web: { paddingTop: Spacing.six, paddingBottom: Spacing.four },
@@ -55,7 +57,7 @@ export default function HomeScreen() {
   return (
     // The whole screen is a sky that matches the current weather and time of day.
     <SkyBackground code={current.weather_code} isDay={current.is_day === 1}>
-      {/* White status bar icons over the sky, only while this tab is on screen. */}
+      {/* White status bar icons over the sky, only while Home is on top. */}
       {isFocused && <StatusBar style="light" />}
       <ScrollView
         contentInset={insets} // iOS
@@ -109,6 +111,8 @@ export default function HomeScreen() {
 
         <HourlyForecast hourly={hourly} currentTime={current.time} />
         <DailyForecast daily={daily} />
+        <RadarPreview place={place} />
+        <WeatherDetails forecast={weather.forecast} />
 
         <SkyText type="small" secondary style={styles.attribution}>
           Updated {formatClock(weather.fetchedAt)} · Weather data by Open-Meteo.com

@@ -25,12 +25,9 @@ export function CurrentConditions({ placeName, current, today }: Props) {
         {formatTemp(current.temperature_2m)}
       </SkyText>
       <SkyText style={styles.center}>{describeWeatherCode(current.weather_code)}</SkyText>
+      {/* Feels like, humidity and wind now have their own tiles further down. */}
       <SkyText>
         H:{formatTemp(today.max)}  L:{formatTemp(today.min)}
-      </SkyText>
-      <SkyText type="small" secondary style={[styles.center, styles.details]}>
-        Feels like {formatTemp(current.apparent_temperature)} · Humidity {current.relative_humidity_2m}% · Wind{' '}
-        {Math.round(current.wind_speed_10m)} km/h
       </SkyText>
     </View>
   );
@@ -54,8 +51,5 @@ const styles = StyleSheet.create({
     // Thin digits have extra space on the left of the ° sign; nudge it to look centered.
     marginLeft: Spacing.three,
     marginTop: -Spacing.three,
-  },
-  details: {
-    marginTop: Spacing.two,
   },
 });

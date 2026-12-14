@@ -37,6 +37,18 @@ const NIGHT: Record<Condition, [string, string]> = {
   storm: ['#0C0F16', '#232935'],
 };
 
+// Night skies for the app's Light theme: twilight blues instead of near-black,
+// so choosing Light changes the look at night too.
+const NIGHT_LIGHT: Record<Condition, [string, string]> = {
+  clear: ['#1E3A6E', '#4F6FA6'],
+  cloudy: ['#2A3F66', '#5B7299'],
+  overcast: ['#3A4658', '#69768A'],
+  fog: ['#424C5C', '#737E8E'],
+  rain: ['#2C3D52', '#596D84'],
+  snow: ['#3A4E6E', '#7389A8'],
+  storm: ['#232B38', '#465163'],
+};
+
 // Mix a color toward black: amount 0 = unchanged, 1 = black.
 function darken(hex: string, amount: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -55,13 +67,21 @@ export type SkyPalette = {
   track: string; // empty part of the 7-day temperature bars
 };
 
-// In the app's Dark theme, daytime skies are deeper so the screen isn't bright at night indoors.
+// The theme changes every sky:
+//   Light: bright daytime skies, twilight-blue night skies.
+//   Dark:  daytime skies 45% deeper, near-black night skies.
 export function skyPalette(code: number, isDay: boolean, scheme: 'light' | 'dark'): SkyPalette {
   const condition = conditionFor(code);
-  let [top, bottom] = isDay ? DAY[condition] : NIGHT[condition];
-  if (isDay && scheme === 'dark') {
-    top = darken(top, 0.45);
-    bottom = darken(bottom, 0.45);
+  let top: string;
+  let bottom: string;
+  if (isDay) {
+    [top, bottom] = DAY[condition];
+    if (scheme === 'dark') {
+      top = darken(top, 0.45);
+      bottom = darken(bottom, 0.45);
+    }
+  } else {
+    [top, bottom] = scheme === 'light' ? NIGHT_LIGHT[condition] : NIGHT[condition];
   }
 
   return {

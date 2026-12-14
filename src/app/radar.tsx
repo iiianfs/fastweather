@@ -1,13 +1,15 @@
-import { Camera, Layer, Map, Marker, RasterSource } from '@maplibre/maplibre-react-native';
+import { Camera, Map } from '@maplibre/maplibre-react-native';
+import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { RADAR_MAX_ZOOM, RADAR_TILE_SIZE, radarTileUrl } from '@/api/radar';
+import { PlaceMarker, RadarLayers } from '@/components/radar/radar-layers';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useWeather } from '@/context/weather-context';
 import { useBasemap } from '@/hooks/use-basemap';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -19,13 +21,14 @@ import { useTheme } from '@/hooks/use-theme';
 const FRAME_COUNT = 8;
 const FRAME_MS = 600; // time on each frame while playing
 const LAST_FRAME_MS = 1500; // linger on the newest frame before looping
-const RADAR_OPACITY = 0.75;
 
 function formatFrameTime(unixSeconds: number): string {
   return new Date(unixSeconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+// Full-screen animated radar, opened from the precipitation card on Home.
 export default function RadarScreen() {
+  const router = useRouter();
   const theme = useTheme();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const safeArea = useSafeAreaInsets();
@@ -51,37 +54,52 @@ export default function RadarScreen() {
     return () => clearTimeout(timer);
   }, [playing, current, frames.length]);
 
+  // Round ✕ in the top-left corner, over the map.
+  const closeButton = (
+    <Pressable
+      onPress={() => router.back()}
+      accessibilityLabel="Close radar"
+      hitSlop={8}
+      style={({ pressed }) => [
+        styles.closeButton,
+        { top: safeArea.top + Spacing.two, backgroundColor: theme.backgroundElement },
+        pressed && styles.pressed,
+      ]}>
+      <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} tintColor={theme.text} size={18} />
+    </Pressable>
+  );
+
   const error = basemap.status === 'error' ? basemap.message : radar.status === 'error' ? radar.message : null;
-  if (error) {
+  if (error || !place || basemap.status !== 'ready' || radar.status !== 'ready') {
     return (
       <ThemedView style={styles.centered}>
-        <ThemedText>Could not load the radar</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {error}
-        </ThemedText>
+        {error ? (
+          <>
+            <ThemedText>Could not load the radar</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {error}
+            </ThemedText>
+          </>
+        ) : (
+          <ActivityIndicator size="large" />
+        )}
+        {closeButton}
       </ThemedView>
     );
   }
 
-  if (!place || basemap.status !== 'ready' || radar.status !== 'ready') {
-    return (
-      <ThemedView style={styles.centered}>
-        <ActivityIndicator size="large" />
-      </ThemedView>
-    );
-  }
-
-  const { host } = radar.radar;
-  const { style, firstLabelLayerId } = basemap.basemap;
   const frame = frames[current];
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
+      {/* Status bar icons that contrast with the map (light map → dark icons). */}
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+
       <Map
         // A new key re-creates the map when the place changes, so it opens centered on it.
         key={`${place.latitude},${place.longitude}`}
         style={StyleSheet.absoluteFill}
-        mapStyle={style}
+        mapStyle={basemap.basemap.style}
         logo={false}
         compass={false}
         touchRotate={false}
@@ -90,45 +108,20 @@ export default function RadarScreen() {
         attribution
         attributionPosition={{ top: safeArea.top + Spacing.two, right: Spacing.two }}
         tintColor={theme.textSecondary}>
-        <Camera
-          initialViewState={{ center: [place.longitude, place.latitude], zoom: 6 }}
-          minZoom={3}
-          maxZoom={12}
+        <Camera initialViewState={{ center: [place.longitude, place.latitude], zoom: 6 }} minZoom={3} maxZoom={12} />
+        <RadarLayers
+          host={radar.radar.host}
+          frames={frames}
+          current={current}
+          beforeLayerId={basemap.basemap.firstLabelLayerId}
         />
-
-        {/* One source + layer per frame, all loaded at once. Only the current one is visible:
-            changing a layer's opacity is a GPU property change, so switching frames is instant. */}
-        {frames.map((f, i) => (
-          <RasterSource
-            key={f.path}
-            id={`radar-${f.time}`}
-            tiles={[radarTileUrl(host, f)]}
-            tileSize={RADAR_TILE_SIZE}
-            // RainViewer has no data above zoom 7. MapLibre then stretches the zoom-7 tiles
-            // it already has (no new downloads), so the radar stays visible at any zoom.
-            maxzoom={RADAR_MAX_ZOOM}>
-            <Layer
-              id={`radar-layer-${f.time}`}
-              type="raster"
-              // Draw the radar under the city names, so they stay readable over the rain.
-              beforeId={firstLabelLayerId}
-              paint={{
-                'raster-opacity': i === current ? RADAR_OPACITY : 0,
-                'raster-fade-duration': 0, // no cross-fade between frames: crisp switching
-              }}
-            />
-          </RasterSource>
-        ))}
-
-        <Marker id="place" lngLat={[place.longitude, place.latitude]}>
-          <View style={[styles.marker, { borderColor: theme.background }]} />
-        </Marker>
+        <PlaceMarker latitude={place.latitude} longitude={place.longitude} />
       </Map>
 
-      {/* Controls float over the map, above the tab bar. */}
-      <ThemedView
-        type="backgroundElement"
-        style={[styles.controls, { bottom: safeArea.bottom + BottomTabInset + Spacing.three }]}>
+      {closeButton}
+
+      {/* Controls float over the map, above the system navigation bar. */}
+      <ThemedView type="backgroundElement" style={[styles.controls, { bottom: safeArea.bottom + Spacing.three }]}>
         <View style={styles.controlsRow}>
           <Pressable
             onPress={() => setPlaying((p) => !p)}
@@ -186,12 +179,14 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     padding: Spacing.four,
   },
-  marker: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: 3,
-    backgroundColor: '#3c87f7',
+  closeButton: {
+    position: 'absolute',
+    left: Spacing.three,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   controls: {
     position: 'absolute',

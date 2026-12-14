@@ -10,8 +10,15 @@ export type CurrentWeather = {
   temperature_2m: number; // °C
   apparent_temperature: number; // "feels like", °C
   relative_humidity_2m: number; // %
+  dew_point_2m: number; // °C
   weather_code: number; // WMO code, see weather-codes.ts
   wind_speed_10m: number; // km/h
+  wind_direction_10m: number; // degrees the wind comes FROM: 0 = north, 90 = east
+  wind_gusts_10m: number; // km/h
+  pressure_msl: number; // hPa, at sea level
+  visibility: number; // metres
+  uv_index: number;
+  precipitation: number; // mm in the last 15 minutes
   is_day: 0 | 1;
 };
 
@@ -22,6 +29,7 @@ export type HourlyWeather = {
   temperature_2m: number[];
   weather_code: number[];
   precipitation_probability: number[]; // %
+  pressure_msl: number[]; // hPa, used for the pressure trend
   is_day: (0 | 1)[];
 };
 
@@ -31,6 +39,10 @@ export type DailyWeather = {
   temperature_2m_max: number[];
   temperature_2m_min: number[];
   precipitation_probability_max: number[]; // %
+  precipitation_sum: number[]; // mm for the whole day
+  uv_index_max: number[];
+  sunrise: string[]; // "2026-12-14T07:01", local time of the place
+  sunset: string[];
 };
 
 export type ForecastResponse = {
@@ -46,9 +58,32 @@ export async function fetchForecast(latitude: number, longitude: number): Promis
   const params = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
-    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',
-    hourly: 'temperature_2m,weather_code,precipitation_probability,is_day',
-    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    current: [
+      'temperature_2m',
+      'apparent_temperature',
+      'relative_humidity_2m',
+      'dew_point_2m',
+      'weather_code',
+      'wind_speed_10m',
+      'wind_direction_10m',
+      'wind_gusts_10m',
+      'pressure_msl',
+      'visibility',
+      'uv_index',
+      'precipitation',
+      'is_day',
+    ].join(','),
+    hourly: 'temperature_2m,weather_code,precipitation_probability,pressure_msl,is_day',
+    daily: [
+      'weather_code',
+      'temperature_2m_max',
+      'temperature_2m_min',
+      'precipitation_probability_max',
+      'precipitation_sum',
+      'uv_index_max',
+      'sunrise',
+      'sunset',
+    ].join(','),
     forecast_days: '7',
     timezone: 'auto', // times come back in the location's local time
   });

@@ -39,7 +39,7 @@ export function DailyForecast({ daily }: Props) {
           <View key={day} style={[styles.row, { borderTopColor: sky.cardBorder }]}>
             <SkyText style={styles.day}>{i === 0 ? 'Today' : formatWeekday(day)}</SkyText>
             <View style={styles.iconColumn}>
-              <WeatherIcon code={daily.weather_code[i]} size={30} onSky />
+              <WeatherIcon code={daily.weather_code[i]} size={42} onSky />
               {rain >= 20 && <SkyText style={styles.rain}>{rain}%</SkyText>}
             </View>
             <SkyText secondary style={styles.temp}>
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     width: 56,
   },
   iconColumn: {
-    width: 40,
+    width: 48,
     alignItems: 'center',
   },
   rain: {
