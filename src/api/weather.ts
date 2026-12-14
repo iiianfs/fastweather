@@ -1,0 +1,64 @@
+// Open-Meteo forecast API: https://open-meteo.com/en/docs
+// Free for non-commercial use, no API key. Attribution required.
+
+const BASE_URL = 'https://api.open-meteo.com/v1/forecast';
+
+// Shape of the part of the response we use.
+// Open-Meteo returns exactly the fields we ask for in the `current`, `hourly` and `daily` parameters.
+export type CurrentWeather = {
+  time: string; // ISO date in the location's time zone, e.g. "2026-12-14T17:15"
+  temperature_2m: number; // °C
+  apparent_temperature: number; // "feels like", °C
+  relative_humidity_2m: number; // %
+  weather_code: number; // WMO code, see weather-codes.ts
+  wind_speed_10m: number; // km/h
+  is_day: 0 | 1;
+};
+
+// Hourly and daily data come as parallel arrays: index i of every array
+// belongs to the same hour (or day). time[3] goes with temperature_2m[3], etc.
+export type HourlyWeather = {
+  time: string[]; // "2026-12-14T18:00"
+  temperature_2m: number[];
+  weather_code: number[];
+  precipitation_probability: number[]; // %
+  is_day: (0 | 1)[];
+};
+
+export type DailyWeather = {
+  time: string[]; // "2026-12-14"
+  weather_code: number[];
+  temperature_2m_max: number[];
+  temperature_2m_min: number[];
+  precipitation_probability_max: number[]; // %
+};
+
+export type ForecastResponse = {
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  current: CurrentWeather;
+  hourly: HourlyWeather;
+  daily: DailyWeather;
+};
+
+export async function fetchForecast(latitude: number, longitude: number): Promise<ForecastResponse> {
+  const params = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',
+    hourly: 'temperature_2m,weather_code,precipitation_probability,is_day',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    forecast_days: '7',
+    timezone: 'auto', // times come back in the location's local time
+  });
+
+  const response = await fetch(`${BASE_URL}?${params}`);
+
+  // fetch only throws on network failures; HTTP errors (400, 500…) must be checked by hand.
+  if (!response.ok) {
+    throw new Error(`Open-Meteo error ${response.status}`);
+  }
+
+  return response.json();
+}
